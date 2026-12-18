@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -226,7 +227,11 @@ class HealthMetric(SyncMixin, Base):
 
 # Tabelas que o protocolo de sincronização transporta, na ordem em que
 # precisam ser aplicadas para não violar chave estrangeira.
-SYNCABLE_MODELS: dict[str, type] = {
+# `Any` e deliberado: este dicionario faz despacho dinamico por nome de
+# tabela, e `type` nu nao expoe as colunas (user_id, updated_at), o que
+# faria o mypy recusar todo o router de sincronizacao. A garantia aqui e
+# a validacao do nome contra as chaves, feita em schemas/sync.py.
+SYNCABLE_MODELS: dict[str, Any] = {
     "exercise": Exercise,
     "workout_session": WorkoutSession,
     "set_log": SetLog,

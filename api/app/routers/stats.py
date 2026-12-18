@@ -15,7 +15,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -28,7 +28,7 @@ from app.domain.metrics import (
     volume,
 )
 from app.domain.records import detectar_prs
-from app.models.entities import BodyWeight, Exercise, HealthMetric, SetLog
+from app.models.entities import BodyWeight, Exercise, HealthMetric, SetLog, UserAccount
 from app.schemas.stats import (
     BodyWeightOut,
     HealthMetricsOut,
@@ -102,7 +102,7 @@ def _pontos(pares: list[tuple[date, float]]) -> list[PontoSerie]:
 @router.get("/records", response_model=RecordesOut, summary="Recordes por exercício")
 def listar_records(
     db: Session = Depends(get_db),
-    usuario=Depends(get_current_user),
+    usuario: UserAccount = Depends(get_current_user),
 ) -> RecordesOut:
     """Recordes de todos os exercícios com histórico.
 
@@ -129,7 +129,9 @@ def listar_records(
         for ex in db.scalars(
             select(Exercise).where(
                 Exercise.user_id == usuario.id,
-                Exercise.id.in_(por_exercicio.keys()) if por_exercicio else False,
+                # `false()` e a expressao SQL; um `False` nu do Python nao e
+                # aceito por where() e quebra a tipagem.
+                Exercise.id.in_(por_exercicio.keys()) if por_exercicio else false(),
             )
         )
     }
@@ -170,7 +172,7 @@ def progresso(
     exercise_id: uuid.UUID = Query(description="Exercício a ser plotado"),
     days: int = Query(default=30, description="15, 30, 60 ou 90"),
     db: Session = Depends(get_db),
-    usuario=Depends(get_current_user),
+    usuario: UserAccount = Depends(get_current_user),
 ) -> ProgressOut:
     """Três séries diárias do exercício: peso máximo, 1RM estimado e volume.
 
@@ -234,7 +236,7 @@ def progresso(
 def peso_corporal(
     days: int = Query(default=30, description="15, 30, 60 ou 90"),
     db: Session = Depends(get_db),
-    usuario=Depends(get_current_user),
+    usuario: UserAccount = Depends(get_current_user),
 ) -> BodyWeightOut:
     """Peso bruto e média móvel de 7 dias.
 
@@ -278,7 +280,7 @@ def metricas_de_saude(
     metric_type: str = Query(description="steps | heart_rate | sleep_minutes | active_calories"),
     days: int = Query(default=30, description="15, 30, 60 ou 90"),
     db: Session = Depends(get_db),
-    usuario=Depends(get_current_user),
+    usuario: UserAccount = Depends(get_current_user),
 ) -> HealthMetricsOut:
     """Série diária de uma métrica vinda do Samsung Health / Health Connect."""
     days = validar_days(days)

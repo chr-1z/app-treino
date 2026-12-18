@@ -162,14 +162,18 @@ def create_access_token(
         "iat": int(agora.timestamp()),
         "exp": int((agora + timedelta(minutes=s.access_token_minutes)).timestamp()),
     }
-    return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
+    # jose nao tem stubs, entao encode() devolve Any. O contrato da
+    # biblioteca e str; declaramos isso em vez de propagar Any.
+    token: str = jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
+    return token
 
 
 def decode_access_token(token: str, settings: Settings | None = None) -> dict[str, Any]:
     """Valida assinatura e expiração. Token ruim vira 401 em problem+json."""
     s = settings or get_settings()
     try:
-        return jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+        claims: dict[str, Any] = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+        return claims
     except JWTError as exc:
         raise ProblemException(
             status=401,

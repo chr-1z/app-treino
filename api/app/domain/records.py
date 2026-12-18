@@ -13,6 +13,7 @@ resultado da função pura. Toda a regra de negócio mora na função testável.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -40,10 +41,21 @@ class SerieLike(Protocol):
     SetLog do SQLAlchemy satisfaz isto, e qualquer dataclass de teste também.
     """
 
-    weight_kg: Decimal | float
-    reps: int
-    is_warmup: bool
-    performed_at: datetime
+    # Propriedades em vez de atributos: um membro mutavel de Protocol e
+    # invariante, entao `Decimal` (o tipo real de SetLog.weight_kg) nao
+    # satisfaria `Decimal | float`. Somente-leitura e covariante, e
+    # detectar_prs so le estes campos.
+    @property
+    def weight_kg(self) -> Decimal | float: ...
+
+    @property
+    def reps(self) -> int: ...
+
+    @property
+    def is_warmup(self) -> bool: ...
+
+    @property
+    def performed_at(self) -> datetime: ...
 
 
 @dataclass(frozen=True)
@@ -71,7 +83,7 @@ _EXTRATORES = {
 }
 
 
-def detectar_prs(series_do_exercicio: list[SerieLike]) -> list[PRDetectado]:
+def detectar_prs(series_do_exercicio: Sequence[SerieLike]) -> list[PRDetectado]:
     """Devolve o melhor registro de cada tipo de recorde, um por tipo.
 
     Regra 1 — aquecimento não conta. Séries com `is_warmup=True` são

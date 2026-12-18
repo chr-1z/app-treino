@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.models.base import Base
 from app.models.entities import SYNCABLE_MODELS, IdempotencyRecord
 from app.schemas.sync import (
     PullResponse,
@@ -75,7 +76,7 @@ def _agora() -> datetime:
 # --------------------------------------------------------------------------
 
 
-def _converter(modelo: type, campo: str, bruto: Any) -> Any:
+def _converter(modelo: type[Base], campo: str, bruto: Any) -> Any:
     """Converte um valor do JSON para o tipo que a coluna espera.
 
     JSON só tem texto, número, booleano e nulo. O banco espera UUID, datetime
@@ -182,7 +183,7 @@ def pull(
         # eles muda de consulta para consulta.
         consulta = consulta.order_by(modelo.updated_at.asc(), modelo.id.asc()).limit(tamanho + 1)
 
-        linhas = list(db.execute(consulta).scalars())
+        linhas: list[Any] = list(db.execute(consulta).scalars())
         if len(linhas) > tamanho:
             excedente[nome] = _com_fuso(linhas[tamanho].updated_at)
             linhas = linhas[:tamanho]

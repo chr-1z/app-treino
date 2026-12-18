@@ -48,6 +48,12 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 
+# python-jose nao publica stubs de tipo. O aviso e sobre a biblioteca,
+# nao sobre o nosso codigo.
+[[tool.mypy.overrides]]
+module = ["jose.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

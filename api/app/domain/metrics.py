@@ -13,6 +13,7 @@ arquitetura, não um detalhe:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -177,9 +178,11 @@ def series_por_periodo(
         if limite <= dia <= hoje:
             por_dia.setdefault(dia, []).append(valor)
 
-    agregadores = {
-        "max": max,
-        "sum": sum,
+    # A anotacao e necessaria: misturar builtins sobrecarregados (max, sum)
+    # com lambdas impede o mypy de inferir um tipo chamavel comum.
+    agregadores: dict[str, Callable[[list[float]], float]] = {
+        "max": lambda vs: max(vs),
+        "sum": lambda vs: float(sum(vs)),
         "mean": lambda vs: sum(vs) / len(vs),
         "last": lambda vs: vs[-1],
     }
