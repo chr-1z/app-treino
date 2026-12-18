@@ -81,25 +81,31 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
 
 - API completa: auth (3 perfis), sincronização, estatísticas, catálogo
 - Escrita pela web: `routers/escrita.py` — POST/PATCH/DELETE de exercício,
-  treino e série, com PR recalculado a cada mudança
-- Painel web: 6 páginas; cadastro de exercícios e lançamento de séries em
-  `/exercicios` e `/treinos/{id}`
-- 144 testes passando, 96% de cobertura; mypy e ruff limpos
+  treino, série e **peso corporal**, com PR recalculado a cada mudança
+- Painel web: 7 páginas, incluindo `/peso` (registro, gráfico com média móvel
+  e exclusão), estados vazios, foco visível e layout de celular
+- App mobile com **todas as telas**: login, lista e registro de treino,
+  catálogo de exercícios, progresso (peso corporal, recordes e evolução de
+  15/30/60/90 dias) e sincronização. Tudo grava primeiro no SQLite + outbox
+- 172 testes na API (96% de cobertura) e 18 no mobile; `mypy`, `ruff` e
+  `tsc --noEmit` limpos. O CI agora checa as duas superfícies
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
+- Produção no ar: https://app-treino-api-xtc3.onrender.com (Render, região
+  virginia; Neon em AWS us-east-1)
 
 **Pendente, em ordem de impacto:**
 
-1. **App mobile sem nenhuma tela.** Existem SQLite, outbox, cliente de sync e
-   módulo do Health Connect. Falta toda a interface.
-2. **Produção no ar:** https://app-treino-api-xtc3.onrender.com (Render,
-   região virginia; Neon em AWS us-east-1). Contas do dono e da demo criadas na
-   subida por `app/bootstrap.py`. Segredos do GitHub: `API_HEALTH_URL` (feito)
-   e `RENDER_DEPLOY_HOOK` (o dono cola; é credencial).
-3. A rede do ambiente do Claude bloqueia `*.onrender.com`: verificar o
-   serviço pelo navegador, não com curl.
-4. **GIFs dos exercícios** não existem. Vão em `mobile/assets/exercises/` e
-   `api/app/static/gifs/`.
-5. Página para registrar **peso corporal** pela web ainda não existe.
+1. **Nada do mobile foi executado em aparelho.** Os tipos e os cálculos estão
+   verificados, mas nenhuma tela foi aberta: não há emulador no CI gratuito.
+   O primeiro `npm run android` é o teste de verdade.
+2. **Health Connect nunca rodou.** O módulo foi corrigido (ver armadilha
+   abaixo), mas só um aparelho com Samsung Health confirma.
+3. **APK não gerado**: o EAS exige login interativo. Passos no README.
+4. **GIFs dos exercícios** não existem. O mecanismo está pronto dos dois
+   lados — `mobile/assets/exercises/` + o mapa em `src/dados/gifs.ts`, e
+   `api/app/static/gifs/` — e a ausência de GIF é tratada como estado normal.
+5. `RENDER_DEPLOY_HOOK` ainda precisa ser colado nos segredos do GitHub
+   (é credencial; o passo de deploy avisa e passa sem ele).
 
 ## Armadilhas já descobertas
 
@@ -141,6 +147,18 @@ extra para segundo plano, com período mínimo de 15 minutos. O desenho assume
 
 **B008 está desligado no ruff.** A regra proíbe chamada de função em valor padrão
 de parâmetro, que é exatamente o idioma do FastAPI (`Depends(...)`).
+
+**A API de mudanças do Health Connect não é `changes`.** O módulo lia
+`resposta.changes` e `mudanca.changeType`, que não existem na biblioteca: o
+certo é `upsertionChanges`, `deletionChanges` e `changesTokenExpired`. Como
+estava, nenhuma métrica incremental jamais entraria — e sem erro nenhum.
+Token expirado vem como campo da resposta, não como exceção.
+
+**Nome de campo da API no JavaScript.** A mesma divergência web/API de novo:
+o Resumo lia `valor` e `data` em `prs_recentes`, mas a API devolve `value` e
+`achieved_at`. Todo recorde aparecia como "Exercício: ()" — sem erro no
+console, sem 404, sem nada. Ao consumir um endpoint novo pela web, confira o
+schema em `app/routers/` e trave com teste em `tests/api/test_web.py`.
 
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.
