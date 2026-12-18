@@ -8,7 +8,6 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.seuusuario.apptreino",
-      "minSdkVersion": 28,
       "permissions": [
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_HEART_RATE",
@@ -21,8 +20,18 @@
       "expo-router",
       "expo-secure-store",
       "expo-sqlite",
-      "react-native-health-connect"
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 28
+          }
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

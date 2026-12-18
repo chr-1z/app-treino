@@ -138,6 +138,16 @@ serviço e migrando. Ela precisa casar com a região do Neon — API e banco em
 continentes diferentes somam ~120 ms **por consulta**. O Render não tem região
 na América do Sul.
 
+**`android.minSdkVersion` no `app.json` não existe.** O Expo ignora a chave
+em silêncio, e o template fica com `minSdk 24`. O Health Connect exige 26, e
+o build nativo morre no merge do manifesto — não no CI, que não compila
+nativo. Quem define isso é o plugin `expo-build-properties`.
+
+**`npm install` instala a versão errada de pacote do Expo.** Use
+`npx expo install <pacote>`: ele resolve a versão compatível com o SDK. O
+`expo-status-bar` entrou como `^58` num projeto SDK 52 e passou por `tsc` e
+por `jest` sem reclamar; só o build nativo acusou.
+
 **Expo Dev Build, não Expo Go.** O Health Connect exige código nativo. Migrar
 depois custa caro.
 
