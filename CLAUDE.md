@@ -210,6 +210,20 @@ apresentado morre, então o novo precisa ser guardado.
 subindo responde 502/503/504 em meio segundo. Tratar só o timeout fazia a
 tela de login dizer "Falha no login (HTTP 502)", como se fosse senha errada.
 
+**O cron do GitHub Actions é melhor esforço: ele descarta execuções.** Em
+18/12/2026 o keep-alive de 10 em 10 minutos rodou UMA vez em vez de ~60. O
+serviço ficou três horas sem tráfego, hibernou e **travou no cold start**:
+502 por três horas, sem um log sequer, e o `Restart service` não resolveu —
+só um `Deploy latest commit`. Por isso existe `app/keep_alive.py`, que mantém
+o serviço de pé por dentro. Os dois são necessários: o GitHub ACORDA o que
+está hibernado, coisa que um serviço hibernado não pode fazer por si.
+
+**A janela do keep-alive existe nos DOIS lugares e tem que ser a mesma.**
+`.github/workflows/keep-alive.yml` e `app/keep_alive.py`: 05h00–19h50 de São
+Paulo. Ampliar para 24/7 gastaria 744 das 750 horas coletivas do Render e
+derrubaria a produção antes do fim do mês. `tests/unit/test_keep_alive.py`
+trava a janela.
+
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.
 

@@ -5,8 +5,9 @@ serviços Free do workspace. Dois serviços separados dividiriam a mesma
 cota, então a web mora aqui dentro.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +25,7 @@ settings = get_settings()
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from app.bootstrap import garantir_contas
     from app.database import SessionLocal
+    from app.keep_alive import manter_acordado
 
     if settings.bootstrap_contas:
         db = SessionLocal()
@@ -31,7 +33,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             garantir_contas(db, settings)
         finally:
             db.close()
-    yield
+
+    # Keep-alive interno. Só no Render (é ele que injeta RENDER_EXTERNAL_URL),
+    # para o laço nunca subir em teste nem em dev local. O workflow do GitHub
+    # continua existindo: ele ACORDA o serviço hibernado, coisa que um serviço
+    # hibernado não pode fazer por si.
+    tarefa: asyncio.Task[None] | None = None
+    if settings.keep_alive_interno and settings.render_external_url:
+        tarefa = asyncio.create_task(manter_acordado(settings.render_external_url))
+
+    try:
+        yield
+    finally:
+        if tarefa is not None:
+            tarefa.cancel()
+            # Esperar o cancelamento confirma que a thread do ping não fica
+            # pendurada segurando o desligamento.
+            with suppress(asyncio.CancelledError):
+                await tarefa
 
 
 app = FastAPI(

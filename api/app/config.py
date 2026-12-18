@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     owner_email: str = ""
     owner_password: str = ""
     cors_origins: str = "http://localhost:8000"
+    # Keep-alive interno (ver app/keep_alive.py). O Render injeta
+    # RENDER_EXTERNAL_URL sozinho em todo serviço web; vazio significa que não
+    # estamos no Render e o laço nem começa.
+    render_external_url: str = ""
+    keep_alive_interno: bool = True
+
     sync_page_size: int = 500
     idempotency_ttl_hours: int = 24
 
