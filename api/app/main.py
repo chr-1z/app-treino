@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
-from app.routers import auth, catalog, stats, sync, web
+from app.routers import auth, catalog, escrita, stats, sync, web
 from app.security import ProblemException
 
 settings = get_settings()
@@ -70,6 +70,7 @@ app.include_router(auth.router)
 app.include_router(sync.router)
 app.include_router(stats.router)
 app.include_router(catalog.router)
+app.include_router(escrita.router)
 app.include_router(web.router)
 
 
