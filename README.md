@@ -105,14 +105,65 @@ página, o que só piora.
 
 ```
 api/                  FastAPI: API JSON + painel web (Jinja2/HTMX)
-  app/routers/        auth, sync, stats, web
+  app/routers/        auth, sync, stats, catalog, escrita, web
   app/models/         tabelas SQLAlchemy
   app/templates/      páginas Jinja2
+  app/static/gifs/    GIFs servidos ao painel web
   tests/              unit, api, sync (+ conftest compartilhado)
-mobile/               app Android
+mobile/               app Android (Expo Dev Build)
+  app/                rotas do expo-router (telas)
+  src/db/             SQLite local: fonte da verdade
+  src/sync/           outbox e cliente de sincronização
+  src/dados/          consultas e cálculos (é o que os testes cobrem)
+  src/componentes/    peças visuais e gráficos
+  assets/exercises/   GIFs embutidos no APK
 docs/adr/             decisões de arquitetura
 .github/workflows/    ci.yml, keep-alive.yml
 ```
+
+## App Android
+
+```bash
+cd mobile
+npm install
+npx tsc --noEmit     # tipos
+npx jest             # lógica pura (cálculos); o CI roda os dois
+```
+
+Para rodar no aparelho é preciso **Dev Build**, não Expo Go — o Health
+Connect exige código nativo (ver ADR 0003):
+
+```bash
+npx expo prebuild --platform android
+npm run android      # exige Android SDK e o celular em modo desenvolvedor
+```
+
+### Gerar o APK pelo EAS
+
+O build roda nos servidores da Expo e **exige conta Expo** (plano gratuito
+dá cerca de 30 builds por mês). Nada disso está no repositório: o login é
+interativo e o token seria credencial.
+
+```bash
+cd mobile
+npm install -g eas-cli
+eas login                     # conta Expo do dono
+eas build:configure           # cria eas.json na primeira vez
+eas build --platform android --profile preview
+```
+
+O perfil `preview` produz um **APK** instalável direto no celular; o perfil
+`production` produz um **AAB**, que só serve para a Play Store. Para um app
+de um usuário só, `preview` é o que interessa.
+
+Ao fim o EAS devolve um link de download. Instale com o link ou com:
+
+```bash
+adb install caminho/do/arquivo.apk
+```
+
+Antes de gerar o APK, confira em `mobile/src/config.ts` se `API_BASE_URL`
+aponta para o serviço certo — o endereço é compilado no bundle.
 
 ## Decisões registradas
 

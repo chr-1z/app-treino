@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-PAGINAS = ["/", "/login", "/treinos", "/exercicios", "/evolucao"]
+PAGINAS = ["/", "/login", "/treinos", "/exercicios", "/evolucao", "/peso"]
 
 
 @pytest.mark.parametrize("caminho", PAGINAS)
@@ -76,3 +76,58 @@ def test_texto_do_usuario_e_escapado_antes_do_innerhtml(client: Any) -> None:
     """Nome de exercício é texto livre. Sem escapar, vira execução de código
     na página que guarda o token de acesso."""
     assert "esc: (v)" in client.get("/exercicios").text
+
+
+# Os dois testes abaixo existem por causa da armadilha registrada no CLAUDE.md:
+# nome de exercício é texto livre, e qualquer dado da API inserido no innerHTML
+# precisa passar por Treino.esc(). A página guarda o token de acesso na mesma
+# aba, então interpolação crua aqui é XSS com token ao lado.
+
+
+# Algumas páginas usam o atalho `const esc = T.esc`; o que importa é que o
+# dado da API passe por esc(), não como a função foi apelidada.
+@pytest.mark.parametrize("caminho", ["/", "/evolucao", "/peso", "/exercicios", "/treinos"])
+def test_pagina_escapa_o_que_vem_da_api(client: Any, caminho: str) -> None:
+    html = client.get(caminho).text
+    assert "esc(" in html
+
+
+def test_nome_de_exercicio_nunca_vai_cru_para_o_innerhtml(client: Any) -> None:
+    """Nome de exercício é texto livre desde que existe escrita pela web.
+
+    Estas quatro interpolações já foram cruas e seriam XSS na aba que guarda
+    o token de acesso. O teste trava cada uma pelo trecho exato.
+    """
+    assert "esc(p.exercicio)" in client.get("/").text
+    assert "esc(e.nome)" in client.get("/evolucao").text
+    assert "esc(e.nome)" in client.get("/exercicios").text
+    assert "esc(s.exercicio)" in client.get("/treinos/" + str(uuid.uuid4())).text
+
+
+def test_pagina_de_peso_tem_formulario_e_grafico(client: Any) -> None:
+    html = client.get("/peso").text
+    # O formulário antes do gráfico: quem abre esta página acabou de se pesar.
+    assert html.index("form-peso") < html.index("grafico")
+    assert "/body-weight" in html
+
+
+def test_pagina_tem_atalho_para_o_conteudo(client: Any) -> None:
+    """Com cinco itens no menu, sem o atalho quem navega por teclado tabula
+    o menu inteiro em toda página."""
+    html = client.get("/").text
+    assert 'href="#conteudo"' in html
+    assert 'id="conteudo"' in html
+
+
+def test_resumo_usa_os_nomes_de_campo_que_a_api_devolve(client: Any) -> None:
+    """A página mostrava "Exercício: ()" porque lia `valor` e `data`, que a
+    API nunca devolveu — ela devolve `value` e `achieved_at`.
+
+    É a mesma divergência web/API já registrada no CLAUDE.md. O contrato está
+    travado do lado da API em test_catalog_e_stats.py; este teste trava o
+    outro lado, que é onde o erro aparecia sem dar erro nenhum.
+    """
+    html = client.get("/").text
+    assert "p.value" in html
+    assert "p.achieved_at" in html
+    assert "p.valor" not in html

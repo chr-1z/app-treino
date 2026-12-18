@@ -39,3 +39,10 @@ mobile/**/build/
 .idea/
 .vscode/
 .DS_Store
+
+# Mobile
+node_modules/
+.expo/
+mobile/android/
+mobile/ios/
+*.tsbuildinfo

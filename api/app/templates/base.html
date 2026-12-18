@@ -32,18 +32,23 @@
   <span class="aviso-texto">Acordando o servidor, isso leva até 1 minuto. Pode continuar digitando.</span>
 </div>
 
+<!-- Primeiro elemento focável da página: com 5 itens no menu, sem isto quem
+     usa teclado ou leitor de tela tabula o menu inteiro em toda navegação. -->
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
 <header class="topo">
   <a class="marca" href="/">App&nbsp;Treino</a>
-  <nav class="menu">
+  <nav class="menu" aria-label="Seções do painel">
     <a href="/" {% if titulo == 'Resumo' %}class="ativo"{% endif %}>Resumo</a>
     <a href="/treinos" {% if titulo == 'Treinos' %}class="ativo"{% endif %}>Treinos</a>
     <a href="/exercicios" {% if titulo == 'Exercícios' %}class="ativo"{% endif %}>Exercícios</a>
     <a href="/evolucao" {% if titulo == 'Evolução' %}class="ativo"{% endif %}>Evolução</a>
+    <a href="/peso" {% if titulo == 'Peso' %}class="ativo"{% endif %}>Peso</a>
   </nav>
   <button type="button" id="btn-sair" class="btn-texto">Sair</button>
 </header>
 
-<main class="conteudo">
+<main class="conteudo" id="conteudo" tabindex="-1">
   <h1>{{ titulo }}</h1>
   {% block conteudo %}{% endblock %}
 </main>

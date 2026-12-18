@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block conteudo %}
+
+<!-- O formulário vem ANTES do gráfico de propósito: quem abre esta página
+     quase sempre acabou de se pesar e quer registrar, não consultar. -->
+<form id="form-peso" class="filtros" autocomplete="off">
+  <label>Peso (kg)
+    <input id="peso" name="peso" type="number" step="0.1" min="20" max="400"
+           class="campo-curto" inputmode="decimal" required aria-describedby="ajuda-peso">
+  </label>
+  <label>Data
+    <input id="data" name="data" type="date">
+  </label>
+  <button type="submit" class="btn">Registrar</button>
+</form>
+<p id="ajuda-peso" class="vazio">
+  A data em branco significa agora. Pesagem de outro dia pode ser lançada
+  depois — a média de 7 dias se refaz sozinha.
+</p>
+<p id="aviso-peso" class="vazio" role="status" aria-live="polite" hidden></p>
+
+<div class="cartoes">
+  <div class="cartao">
+    <span class="rotulo">Média 7 dias</span>
+    <strong id="media" class="numero">—</strong>
+  </div>
+  <div class="cartao">
+    <span class="rotulo">Variação no período</span>
+    <strong id="variacao" class="numero">—</strong>
+  </div>
+  <div class="cartao">
+    <span class="rotulo">Pesagens</span>
+    <strong id="total" class="numero">—</strong>
+  </div>
+</div>
+
+<form id="filtros" class="filtros">
+  <label for="janela">Período</label>
+  <select id="janela" name="janela">
+    <option value="15">15 dias</option>
+    <option value="30" selected>30 dias</option>
+    <option value="60">60 dias</option>
+    <option value="90">90 dias</option>
+  </select>
+</form>
+
+<!-- Mesma abordagem da página de evolução: SVG na mão. A linha é a média
+     móvel e os pontos são a pesagem crua, para ficar visível que a
+     suavização não escondeu nenhum dado. -->
+<svg id="grafico" class="grafico" viewBox="0 0 640 260" role="img"
+     aria-label="Peso corporal e média móvel de 7 dias no período"></svg>
+<p id="estado-grafico" class="vazio">Carregando...</p>
+
+<h2>Pesagens</h2>
+<div class="rolagem">
+<table class="tabela">
+  <caption class="rotulo">Mais recentes primeiro</caption>
+  <thead>
+    <tr><th scope="col">Data</th><th scope="col">Peso</th><th scope="col">Ação</th></tr>
+  </thead>
+  <tbody id="lista"></tbody>
+</table>
+</div>
+<p id="estado-lista" class="vazio">Carregando...</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const svg = document.getElementById("grafico");
+const estado = document.getElementById("estado-grafico");
+const estadoLista = document.getElementById("estado-lista");
+const aviso = document.getElementById("aviso-peso");
+
+function mostrarAviso(texto, ehErro) {
+  aviso.hidden = false;
+  aviso.textContent = texto;
+  aviso.classList.toggle("erro", Boolean(ehErro));
+}
+
+function desenhar(bruto, media) {
+  svg.innerHTML = "";
+  if (!media.length) { estado.hidden = false; estado.textContent = "Sem pesagens no período."; return; }
+  estado.hidden = true;
+
+  const L = 40, T = 10, A = 600, H = 220;
+  const valores = bruto.concat(media).map((p) => p.valor).filter((v) => v !== null);
+  const min = Math.min(...valores), max = Math.max(...valores);
+  // Faixa mínima de 1 kg: sem ela, uma semana estável vira uma linha
+  // serrilhada de 3 metros de amplitude aparente.
+  const faixa = Math.max(max - min, 1);
+  const px = (i, n) => L + (n === 1 ? A / 2 : (i * A) / (n - 1));
+  const py = (v) => T + H - ((v - min) / faixa) * H;
+
+  const pontosMedia = media.filter((p) => p.valor !== null);
+  const d = pontosMedia
+    .map((p, i) => `${i ? "L" : "M"}${px(media.indexOf(p), media.length)},${py(p.valor)}`)
+    .join(" ");
+
+  svg.insertAdjacentHTML("beforeend",
+    `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/>` +
+    bruto.map((p, i) => p.valor === null ? "" :
+      `<circle cx="${px(i, bruto.length)}" cy="${py(p.valor)}" r="2.5" opacity="0.5">` +
+      `<title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
+    `<text x="4" y="${T + 10}" class="eixo">${max.toFixed(1)}</text>` +
+    `<text x="4" y="${T + H}" class="eixo">${min.toFixed(1)}</text>`);
+}
+
+async function carregarGrafico() {
+  const dias = document.getElementById("janela").value;
+  estado.hidden = false; estado.textContent = "Carregando...";
+  try {
+    const r = await window.Treino.api(`/stats/body-weight?days=${dias}`);
+    if (!r.ok) throw new Error();
+    const dados = await r.json();
+    const media = dados.media_movel_7d || [];
+    const ultima = [...media].reverse().find((p) => p.valor !== null);
+    document.getElementById("media").textContent =
+      ultima ? `${ultima.valor.toFixed(1)} kg` : "—";
+    document.getElementById("variacao").textContent =
+      dados.variacao_kg === null || dados.variacao_kg === undefined
+        ? "—"
+        : `${dados.variacao_kg > 0 ? "+" : ""}${dados.variacao_kg.toFixed(1)} kg`;
+    desenhar(dados.bruto || [], media);
+  } catch {
+    svg.innerHTML = ""; estado.hidden = false;
+    estado.textContent = "Não foi possível carregar agora.";
+  }
+}
+
+async function carregarLista() {
+  estadoLista.hidden = false; estadoLista.textContent = "Carregando...";
+  try {
+    const r = await window.Treino.api("/body-weight?limit=60");
+    if (!r.ok) throw new Error();
+    const itens = await r.json();
+    document.getElementById("total").textContent = itens.length;
+    if (!itens.length) {
+      document.getElementById("lista").innerHTML = "";
+      estadoLista.textContent = "Nenhuma pesagem registrada ainda.";
+      return;
+    }
+    estadoLista.hidden = true;
+    // esc() em tudo, inclusive no id: é o que separa esta página de um XSS
+    // na mesma aba que guarda o token.
+    document.getElementById("lista").innerHTML = itens.map((p) => `
+      <tr>
+        <td>${window.Treino.esc(new Date(p.medido_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))}</td>
+        <td>${window.Treino.esc(p.peso_kg.toFixed(1))} kg</td>
+        <td><button type="button" class="btn-texto" data-apagar="${window.Treino.esc(p.id)}"
+            aria-label="Apagar pesagem de ${window.Treino.esc(p.peso_kg.toFixed(1))} kg">Apagar</button></td>
+      </tr>`).join("");
+  } catch {
+    estadoLista.hidden = false;
+    estadoLista.textContent = "Não foi possível carregar a lista agora.";
+  }
+}
+
+document.getElementById("form-peso").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const campo = document.getElementById("peso");
+  const data = document.getElementById("data").value;
+  const corpo = { peso_kg: campo.value };
+  // O <input type="date"> dá só o dia; o meio-dia evita que a pesagem caia no
+  // dia anterior quando o navegador converte para UTC.
+  if (data) corpo.medido_em = new Date(`${data}T12:00:00`).toISOString();
+
+  const r = await window.Treino.api("/body-weight", {
+    method: "POST",
+    body: JSON.stringify(corpo),
+  });
+  if (!r.ok) { mostrarAviso(await window.Treino.erro(r), true); return; }
+  mostrarAviso("Pesagem registrada.", false);
+  campo.value = "";
+  await Promise.all([carregarGrafico(), carregarLista()]);
+});
+
+document.getElementById("lista").addEventListener("click", async (evento) => {
+  const id = evento.target.dataset?.apagar;
+  if (!id) return;
+  const r = await window.Treino.api(`/body-weight/${id}`, { method: "DELETE" });
+  if (!r.ok) { mostrarAviso(await window.Treino.erro(r), true); return; }
+  mostrarAviso("Pesagem apagada.", false);
+  await Promise.all([carregarGrafico(), carregarLista()]);
+});
+
+document.getElementById("filtros").addEventListener("change", carregarGrafico);
+carregarGrafico();
+carregarLista();
+</script>
+{% endblock %}
