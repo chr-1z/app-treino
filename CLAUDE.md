@@ -188,6 +188,28 @@ o Resumo lia `valor` e `data` em `prs_recentes`, mas a API devolve `value` e
 console, sem 404, sem nada. Ao consumir um endpoint novo pela web, confira o
 schema em `app/routers/` e trave com teste em `tests/api/test_web.py`.
 
+**O servidor devolve `user_id`; o SQLite do app não tem essa coluna.** O
+`pull` montava o INSERT a partir das chaves do JSON e estourava com "table
+exercise has no column named user_id", derrubando a transação do lote: nada
+vindo do servidor jamais chegava ao aparelho. O cliente filtra as colunas
+pelo `PRAGMA table_info` da tabela local.
+
+**A `Idempotency-Key` identifica o LOTE, não a primeira operação.** Usar
+`lote[0].idempotency_key` parece equivalente e não é: depois de um envio cuja
+resposta se perdeu, a fila ganha operações novas, o lote seguinte começa na
+mesma entrada e repete a chave. O servidor reconhece, devolve a resposta
+antiga sem aplicar nada, e o app apaga da fila o que nunca chegou. A chave
+vem do conjunto de operações — ver `chaveDoLote` e seus testes.
+
+**O access token dura 15 minutos; a sincronização roda a cada 30.** Sem usar
+o refresh token, a SEGUNDA sincronização do dia já vai vencida e leva 401. O
+refresh era guardado no login e nunca lido. O servidor ROTACIONA: o refresh
+apresentado morre, então o novo precisa ser guardado.
+
+**Cold start do Render aparece como 502, não só como demora.** O container
+subindo responde 502/503/504 em meio segundo. Tratar só o timeout fazia a
+tela de login dizer "Falha no login (HTTP 502)", como se fosse senha errada.
+
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.
 
