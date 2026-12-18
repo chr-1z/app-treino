@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 # Um push novo cancela o anterior: no plano gratuito os minutos de Actions
-# sÃ£o limitados e nÃ£o hÃ¡ motivo para terminar a checagem de um commit
-# que jÃ¡ foi substituÃ­do.
+# são limitados e não há motivo para terminar a checagem de um commit
+# que já foi substituído.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -21,9 +21,9 @@ jobs:
       run:
         working-directory: api
 
-    # Postgres de verdade, nÃ£o SQLite: o conftest usa SQLite para ser
-    # rÃ¡pido localmente, mas CASCADE, UUID nativo e NUMERIC com precisÃ£o
-    # sÃ³ sÃ£o checados contra o banco real (ver tests/conftest.py).
+    # Postgres de verdade, não SQLite: o conftest usa SQLite para ser
+    # rápido localmente, mas CASCADE, UUID nativo e NUMERIC com precisão
+    # só são checados contra o banco real (ver tests/conftest.py).
     services:
       postgres:
         image: postgres:16-alpine
@@ -32,8 +32,8 @@ jobs:
           POSTGRES_PASSWORD: treino
           POSTGRES_DB: treino_test
         ports: ["5432:5432"]
-        # Sem o health check o pytest comeÃ§a antes do banco aceitar
-        # conexÃ£o e falha de forma intermitente.
+        # Sem o health check o pytest começa antes do banco aceitar
+        # conexão e falha de forma intermitente.
         options: >-
           --health-cmd "pg_isready -U treino"
           --health-interval 5s
@@ -54,7 +54,7 @@ jobs:
           cache: pip
           cache-dependency-path: api/pyproject.toml
 
-      - name: Instalar dependÃªncias
+      - name: Instalar dependências
         run: pip install -e ".[dev]"
 
       - name: ruff check
@@ -66,8 +66,8 @@ jobs:
       - name: mypy
         run: mypy app/
 
-      - name: MigraÃ§Ãµes aplicam do zero
-        # Garante que o histÃ³rico do Alembic sobe num banco vazio â€” Ã©
+      - name: Migrações aplicam do zero
+        # Garante que o histórico do Alembic sobe num banco vazio — é
         # exatamente o que o container faz ao iniciar no Render.
         run: alembic upgrade head
 
@@ -76,14 +76,23 @@ jobs:
 
   deploy:
     name: Deploy no Render
-    needs: qualidade          # sÃ³ publica o que passou em tudo acima
+    needs: qualidade          # só publica o que passou em tudo acima
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Disparar deploy hook
         # Deploy hook em vez do auto-deploy do Render (autoDeployTrigger: off
         # no render.yaml): assim um commit que quebrou o CI nunca chega a
-        # produÃ§Ã£o.
-        run: curl --fail --silent --show-error --max-time 60 "$RENDER_DEPLOY_HOOK"
+        # produção.
+        #
+        # Sem o segredo (antes de o serviço existir no Render) o passo avisa e
+        # sai com sucesso: um CI vermelho por falta de deploy esconderia uma
+        # falha de teste de verdade.
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK não configurado; deploy pulado."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 "$RENDER_DEPLOY_HOOK"
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}

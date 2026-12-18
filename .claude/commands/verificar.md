@@ -1,5 +1,5 @@
 ---
-description: Roda o portÃ£o completo de qualidade (testes, cobertura, lint, formataÃ§Ã£o e tipagem) e explica cada falha
+description: Roda o portão completo de qualidade (testes, cobertura, lint, formatação e tipagem) e explica cada falha
 ---
 
 Rode, em `api/`, exatamente o que o CI roda:
@@ -12,13 +12,13 @@ mypy app/
 pytest --cov=app --cov-fail-under=80
 ```
 
-Depois relate, em portuguÃªs:
+Depois relate, em português:
 
 - Qual etapa falhou e quantos problemas
-- Para cada falha, **o que ela significa na prÃ¡tica** â€” nÃ£o repita a mensagem
-  da ferramenta, explique a consequÃªncia
-- O que Ã© correÃ§Ã£o mecÃ¢nica (`ruff check --fix`, `ruff format`) e o que exige
-  decisÃ£o humana
-- Se tudo passar, diga o nÃºmero de testes e a cobertura, e pare
+- Para cada falha, **o que ela significa na prática** — não repita a mensagem
+  da ferramenta, explique a consequência
+- O que é correção mecânica (`ruff check --fix`, `ruff format`) e o que exige
+  decisão humana
+- Se tudo passar, diga o número de testes e a cobertura, e pare
 
-NÃ£o corrija nada sem perguntar, a menos que seja formataÃ§Ã£o.
+Não corrija nada sem perguntar, a menos que seja formatação.

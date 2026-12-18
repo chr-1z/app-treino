@@ -1,37 +1,37 @@
 name: Keep-alive
 
-# MantÃ©m o serviÃ§o do Render acordado durante a janela de uso.
+# Mantém o serviço do Render acordado durante a janela de uso.
 #
-# POR QUE: o plano Free do Render hiberna o serviÃ§o depois de 15 minutos
-# sem requisiÃ§Ã£o, e voltar da hibernaÃ§Ã£o leva cerca de 1 minuto. Para um
-# app que se abre na academia entre uma sÃ©rie e outra, esse minuto Ã©
-# inaceitÃ¡vel.
+# POR QUE: o plano Free do Render hiberna o serviço depois de 15 minutos
+# sem requisição, e voltar da hibernação leva cerca de 1 minuto. Para um
+# app que se abre na academia entre uma série e outra, esse minuto é
+# inaceitável.
 #
-# ORÃ‡AMENTO DE HORAS: o Render dÃ¡ 750 horas/mÃªs somadas entre todos os
-# serviÃ§os Free do workspace. Um mÃªs de 31 dias tem 744 horas, entÃ£o um
+# ORÇAMENTO DE HORAS: o Render dá 750 horas/mês somadas entre todos os
+# serviços Free do workspace. Um mês de 31 dias tem 744 horas, então um
 # ping 24/7 gastaria praticamente a cota inteira (6 horas de margem) e
 # qualquer deploy ou teste extra estouraria o limite. Com a janela
-# 05h-20h de SÃ£o Paulo sÃ£o ~465 horas/mÃªs, deixando ~285 de margem.
-# A tabela completa estÃ¡ no README.
+# 05h-20h de São Paulo são ~465 horas/mês, deixando ~285 de margem.
+# A tabela completa está no README.
 #
-# RESIDUAL: o serviÃ§o continua de pÃ© por mais 15 minutos depois do Ãºltimo
-# ping, entÃ£o o ping das 19h50 (fim prÃ¡tico da janela) sustenta o serviÃ§o
-# atÃ© por volta das 20h05. Fora da janela ele hiberna â€” e Ã© aÃ­ que entra
+# RESIDUAL: o serviço continua de pé por mais 15 minutos depois do último
+# ping, então o ping das 19h50 (fim prático da janela) sustenta o serviço
+# até por volta das 20h05. Fora da janela ele hiberna — e é aí que entra
 # o aviso honesto de "acordando o servidor" do painel web.
 #
-# ATENÃ‡ÃƒO: o GitHub desativa workflows agendados automaticamente depois
-# de 60 dias sem nenhuma atividade no repositÃ³rio. Se ficar esse tempo
-# sem commit, o keep-alive para em silÃªncio e precisa ser reativado na
+# ATENÇÃO: o GitHub desativa workflows agendados automaticamente depois
+# de 60 dias sem nenhuma atividade no repositório. Se ficar esse tempo
+# sem commit, o keep-alive para em silêncio e precisa ser reativado na
 # aba Actions (ou disparado no workflow_dispatch abaixo).
 
 on:
   schedule:
-    # O cron do GitHub Actions roda SEMPRE em UTC. SÃ£o Paulo Ã© UTC-3, e o
-    # Brasil nÃ£o tem mais horÃ¡rio de verÃ£o, entÃ£o 8-22 UTC = 05h-19h local
-    # (o Ãºltimo ping, 22:50 UTC / 19:50 local, cobre atÃ© ~20h05 pelo
+    # O cron do GitHub Actions roda SEMPRE em UTC. São Paulo é UTC-3, e o
+    # Brasil não tem mais horário de verão, então 8-22 UTC = 05h-19h local
+    # (o último ping, 22:50 UTC / 19:50 local, cobre até ~20h05 pelo
     # residual de 15 minutos).
     - cron: "*/10 8-22 * * *"
-  # Para acordar o serviÃ§o sob demanda, fora da janela, sem esperar o cron.
+  # Para acordar o serviço sob demanda, fora da janela, sem esperar o cron.
   workflow_dispatch:
 
 jobs:
@@ -42,10 +42,18 @@ jobs:
         # --fail            -> status HTTP de erro vira falha do job
         # --silent          -> sem barra de progresso no log
         # --show-error      -> mas o motivo do erro continua aparecendo
-        # --max-time 120    -> cold start do Render leva ~1 min; 120 s dÃ¡ folga
+        # --max-time 120    -> cold start do Render leva ~1 min; 120 s dá folga
         # --retry 2 + 30 s  -> duas tentativas extras cobrem o caso de o
-        #                      serviÃ§o ainda estar subindo na primeira
-        run: >-
-          curl --fail --silent --show-error
-          --max-time 120 --retry 2 --retry-delay 30
-          "${{ secrets.API_HEALTH_URL }}"
+        #                      serviço ainda estar subindo na primeira
+        # Sem o segredo o passo sai com sucesso: rodando a cada 10 minutos,
+        # uma falha aqui viraria ~90 e-mails de erro por dia até o serviço
+        # existir no Render.
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "::warning::API_HEALTH_URL não configurado; ping pulado."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            --max-time 120 --retry 2 --retry-delay 30 "$API_HEALTH_URL"
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
