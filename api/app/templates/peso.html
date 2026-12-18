@@ -47,7 +47,7 @@
 <!-- Mesma abordagem da página de evolução: SVG na mão. A linha é a média
      móvel e os pontos são a pesagem crua, para ficar visível que a
      suavização não escondeu nenhum dado. -->
-<svg id="grafico" class="grafico" viewBox="0 0 640 260" role="img"
+<svg id="grafico" class="grafico" viewBox="0 0 640 272" role="img"
      aria-label="Peso corporal e média móvel de 7 dias no período"></svg>
 <p id="estado-grafico" class="vazio">Carregando...</p>
 
@@ -77,6 +77,10 @@ function mostrarAviso(texto, ehErro) {
   aviso.classList.toggle("erro", Boolean(ehErro));
 }
 
+// `2026-12-18` vira `18/12`: dentro de uma janela de no máximo 90 dias o ano
+// é sempre o mesmo e só rouba espaço do eixo.
+const diaCurto = (dia) => String(dia).slice(8, 10) + "/" + String(dia).slice(5, 7);
+
 function desenhar(bruto, media) {
   svg.innerHTML = "";
   if (!media.length) { estado.hidden = false; estado.textContent = "Sem pesagens no período."; return; }
@@ -102,7 +106,12 @@ function desenhar(bruto, media) {
       `<circle cx="${px(i, bruto.length)}" cy="${py(p.valor)}" r="2.5" opacity="0.5">` +
       `<title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
     `<text x="4" y="${T + 10}" class="eixo">${max.toFixed(1)}</text>` +
-    `<text x="4" y="${T + H}" class="eixo">${min.toFixed(1)}</text>`);
+    `<text x="4" y="${T + H}" class="eixo">${min.toFixed(1)}</text>` +
+    // Sem as datas, a linha desce sem dizer em quanto tempo — metade da
+    // pergunta que o gráfico existe para responder.
+    `<text x="${L}" y="${T + H + 26}" class="eixo">${window.Treino.esc(diaCurto(media[0].dia))}</text>` +
+    `<text x="${L + A}" y="${T + H + 26}" class="eixo" text-anchor="end">` +
+    `${window.Treino.esc(diaCurto(media[media.length - 1].dia))}</text>`);
 }
 
 async function carregarGrafico() {

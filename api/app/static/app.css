@@ -29,6 +29,10 @@ body {
   border-bottom: 1px solid #5c4a1d;
   font-size: .95rem;
 }
+/* `display: flex` vence o `display: none` que o navegador aplica a [hidden]:
+   sem esta regra o aviso de warm-up ficava visível em toda página, para
+   sempre, e o indicador nunca funcionou. */
+.aviso-acordando[hidden] { display: none; }
 .aviso-acordando.pronto { background: #12351f; color: #bbf7d0; border-color: #1f5c33; }
 .pulso {
   width: .6rem; height: .6rem; border-radius: 50%;

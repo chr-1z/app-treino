@@ -131,3 +131,15 @@ def test_resumo_usa_os_nomes_de_campo_que_a_api_devolve(client: Any) -> None:
     assert "p.value" in html
     assert "p.achieved_at" in html
     assert "p.valor" not in html
+
+
+def test_aviso_de_warmup_pode_ser_escondido(client: Any) -> None:
+    """`.aviso-acordando { display: flex }` vence o `display: none` que o
+    navegador aplica a [hidden].
+
+    Sem a regra explícita, o aviso de "acordando o servidor" ficava visível
+    em toda página, para sempre, e o indicador nunca funcionou — nenhum erro,
+    só um banner permanente.
+    """
+    css = client.get("/static/app.css").text
+    assert ".aviso-acordando[hidden]" in css
