@@ -109,3 +109,25 @@ def test_pagina_de_peso_tem_formulario_e_grafico(client: Any) -> None:
     # O formulário antes do gráfico: quem abre esta página acabou de se pesar.
     assert html.index("form-peso") < html.index("grafico")
     assert "/body-weight" in html
+
+
+def test_pagina_tem_atalho_para_o_conteudo(client: Any) -> None:
+    """Com cinco itens no menu, sem o atalho quem navega por teclado tabula
+    o menu inteiro em toda página."""
+    html = client.get("/").text
+    assert 'href="#conteudo"' in html
+    assert 'id="conteudo"' in html
+
+
+def test_resumo_usa_os_nomes_de_campo_que_a_api_devolve(client: Any) -> None:
+    """A página mostrava "Exercício: ()" porque lia `valor` e `data`, que a
+    API nunca devolveu — ela devolve `value` e `achieved_at`.
+
+    É a mesma divergência web/API já registrada no CLAUDE.md. O contrato está
+    travado do lado da API em test_catalog_e_stats.py; este teste trava o
+    outro lado, que é onde o erro aparecia sem dar erro nenhum.
+    """
+    html = client.get("/").text
+    assert "p.value" in html
+    assert "p.achieved_at" in html
+    assert "p.valor" not in html

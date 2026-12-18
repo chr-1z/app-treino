@@ -1,11 +1,28 @@
 {% extends "base.html" %}
 {% block conteudo %}
-<section class="grade">
-  <article class="cartao"><h2>Último treino</h2><p id="ultimo-treino" class="vazio">Carregando...</p></article>
-  <article class="cartao"><h2>Treinos nos últimos 30 dias</h2><p id="treinos-30" class="numero">—</p></article>
-  <article class="cartao"><h2>Peso corporal</h2><p id="peso-atual" class="numero">—</p>
-    <p class="nota">Pesagem é opcional; registrada à noite, quando houver.</p></article>
-  <article class="cartao"><h2>Recordes recentes</h2><ul id="prs-recentes" class="lista"><li class="vazio">Carregando...</li></ul></article>
+<!-- Três números do mesmo tamanho numa linha, e a lista de recordes ocupando
+     a largura toda embaixo. Antes os quatro cartões disputavam a mesma grade:
+     a lista quebrava para a linha de baixo e ficava espremida num terço da
+     tela, com três cartões vazios ao lado. -->
+<section class="cartoes">
+  <article class="cartao">
+    <span class="rotulo">Último treino</span>
+    <strong id="ultimo-treino" class="numero numero-data">—</strong>
+  </article>
+  <article class="cartao">
+    <span class="rotulo">Treinos em 30 dias</span>
+    <strong id="treinos-30" class="numero">—</strong>
+  </article>
+  <article class="cartao">
+    <span class="rotulo">Peso corporal</span>
+    <strong id="peso-atual" class="numero">—</strong>
+    <span class="nota">Média da pesagem mais recente.</span>
+  </article>
+</section>
+
+<section class="cartao">
+  <h2>Recordes recentes</h2>
+  <ul id="prs-recentes" class="lista-recordes"><li class="vazio">Carregando...</li></ul>
 </section>
 {% endblock %}
 
@@ -14,25 +31,48 @@
 // Os números vêm de /stats/summary. Se a resposta falhar (servidor ainda
 // acordando, por exemplo), mostramos o estado real em vez de zeros, que
 // seriam indistinguíveis de "não treinei".
+// Unidade por tipo de recorde: 120 de carga e 120 de volume são números
+// muito diferentes, e sem a unidade a lista mente.
+const RECORDE = {
+  max_weight: "kg",
+  max_reps: "reps",
+  max_volume: "kg de volume",
+  estimated_1rm: "kg (1RM est.)",
+};
+
 (async () => {
   try {
     const r = await window.Treino.api("/stats/summary");
     if (!r.ok) throw new Error();
     const d = await r.json();
-    document.getElementById("ultimo-treino").textContent = d.ultimo_treino ?? "Nenhum treino registrado";
+    const dataCurta = (iso) =>
+      new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+
+    document.getElementById("ultimo-treino").textContent =
+      d.ultimo_treino ? dataCurta(d.ultimo_treino) : "Nenhum treino registrado";
     document.getElementById("treinos-30").textContent = d.treinos_30_dias ?? "—";
-    document.getElementById("peso-atual").textContent = d.peso_atual_kg ? d.peso_atual_kg + " kg" : "—";
+    // Uma casa decimal: a segunda é ruído de balança, não informação.
+    document.getElementById("peso-atual").textContent =
+      d.peso_atual_kg ? d.peso_atual_kg.toFixed(1) + " kg" : "—";
     const ul = document.getElementById("prs-recentes");
     ul.innerHTML = (d.prs_recentes || []).length
-      // esc() no nome do exercício: é texto livre do usuário, e esta página
-      // guarda o token de acesso na mesma aba.
+      // Os campos são `value` e `achieved_at`, não `valor`/`data`: a página
+      // usava nomes que a API nunca devolveu e todo recorde aparecia como
+      // "Exercício: ()". É a mesma divergência web/API já registrada no
+      // CLAUDE.md, agora travada por teste de contrato.
+      //
+      // esc() no nome do exercício: é texto livre, e esta página guarda o
+      // token de acesso na mesma aba.
       ? d.prs_recentes.map((p) =>
-          `<li>${window.Treino.esc(p.exercicio)}: ${window.Treino.esc(p.valor)}` +
-          ` (${window.Treino.esc(p.data)})</li>`).join("")
+          `<li><span class="rec-nome">${window.Treino.esc(p.exercicio)}</span>` +
+          `<span class="rec-valor">${window.Treino.esc(p.value)} ` +
+          `${window.Treino.esc(RECORDE[p.record_type] ?? "")}</span>` +
+          `<span class="rec-data">${window.Treino.esc(dataCurta(p.achieved_at))}</span></li>`).join("")
       : '<li class="vazio">Nenhum recorde ainda</li>';
   } catch {
     document.getElementById("ultimo-treino").textContent = "Não foi possível carregar agora.";
-    document.getElementById("prs-recentes").innerHTML = '<li class="vazio">—</li>';
+    document.getElementById("prs-recentes").innerHTML =
+      '<li class="vazio">Não foi possível carregar os recordes agora.</li>';
   }
 })();
 </script>

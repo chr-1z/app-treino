@@ -17,7 +17,14 @@
 <!-- SVG desenhado na mão em vez de uma biblioteca de gráficos: são poucos
      pontos (uma série por exercício) e qualquer biblioteca custaria
      centenas de KB por CDN, carregados logo depois de um cold start. -->
-<svg id="grafico" class="grafico" viewBox="0 0 640 260" role="img"
+<div class="cartoes">
+  <div class="cartao">
+    <span class="rotulo">Maior carga no fim do período</span>
+    <strong id="atual" class="numero">—</strong>
+  </div>
+</div>
+
+<svg id="grafico" class="grafico" viewBox="0 0 640 240" role="img"
      aria-label="Evolução de carga no período selecionado"></svg>
 <p id="estado-grafico" class="vazio">Carregando...</p>
 {% endblock %}
@@ -27,22 +34,48 @@
 const svg = document.getElementById("grafico");
 const estado = document.getElementById("estado-grafico");
 
+// `2026-12-18` vira `18/12`: o ano é sempre o mesmo dentro de uma janela de
+// no máximo 90 dias e só rouba espaço do eixo.
+const diaCurto = (dia) => String(dia).slice(8, 10) + "/" + String(dia).slice(5, 7);
+
 function desenhar(pontos) {
   svg.innerHTML = "";
-  if (!pontos.length) { estado.textContent = "Sem dados no período."; return; }
+  if (!pontos.length) {
+    estado.hidden = false;
+    estado.textContent = "Sem séries deste exercício no período. Tente uma janela maior.";
+    document.getElementById("atual").textContent = "—";
+    return;
+  }
   estado.hidden = true;
-  const L = 40, T = 10, A = 600, H = 220;
+
+  const L = 44, T = 14, A = 580, H = 190;
   const ys = pontos.map((p) => p.valor);
   const min = Math.min(...ys), max = Math.max(...ys);
-  const faixa = max - min || 1;
+  // Faixa mínima proporcional à carga: 2,5 kg de variação em 100 kg é troca
+  // de anilha, não progresso, mas numa escala ajustada ao dado vira uma serra
+  // de ponta a ponta. 5% do maior valor é o piso que mantém a leitura honesta.
+  const faixa = Math.max(max - min, max * 0.05, 1);
   const px = (i) => L + (pontos.length === 1 ? A / 2 : (i * A) / (pontos.length - 1));
   const py = (v) => T + H - ((v - min) / faixa) * H;
   const d = pontos.map((p, i) => `${i ? "L" : "M"}${px(i)},${py(p.valor)}`).join(" ");
+  const ultimo = pontos[pontos.length - 1];
+
+  document.getElementById("atual").textContent = `${ultimo.valor} kg`;
+
   svg.insertAdjacentHTML("beforeend",
+    // Linha de base: sem ela o gráfico flutua no escuro e não dá para dizer
+    // onde o período começa e termina.
+    `<line x1="${L}" y1="${T + H}" x2="${L + A}" y2="${T + H}" class="base"/>` +
     `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/>` +
-    pontos.map((p, i) => `<circle cx="${px(i)}" cy="${py(p.valor)}" r="3"><title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
+    pontos.map((p, i) =>
+      `<circle cx="${px(i)}" cy="${py(p.valor)}" r="3">` +
+      `<title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
     `<text x="4" y="${T + 10}" class="eixo">${max}</text>` +
-    `<text x="4" y="${T + H}" class="eixo">${min}</text>`);
+    `<text x="4" y="${T + H}" class="eixo">${min}</text>` +
+    // Datas do primeiro e do último ponto: sem elas a linha sobe sem dizer
+    // em quanto tempo, que é metade da pergunta.
+    `<text x="${L}" y="${T + H + 24}" class="eixo">${window.Treino.esc(diaCurto(pontos[0].dia))}</text>` +
+    `<text x="${L + A}" y="${T + H + 24}" class="eixo" text-anchor="end">${window.Treino.esc(diaCurto(ultimo.dia))}</text>`);
 }
 
 async function carregar() {

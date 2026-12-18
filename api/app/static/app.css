@@ -76,6 +76,7 @@ button {
 button[disabled] { opacity: .6; cursor: progress; }
 .btn-texto { background: none; color: var(--suave); margin: 0; font-weight: 400; }
 .filtros { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem; }
+.filtros label { display: flex; flex-direction: column; gap: .25rem; }
 .filtros select { width: auto; min-width: 150px; }
 
 /* ---- exercícios ---- */
@@ -97,7 +98,9 @@ button[disabled] { opacity: .6; cursor: progress; }
 
 /* ---- gráfico ---- */
 .grafico { width: 100%; height: auto; color: var(--destaque); }
-.grafico .eixo { fill: var(--suave); font-size: 11px; }
+.grafico .eixo { fill: var(--suave); font-size: 15px; }
+/* Linha de base do gráfico: ancora a leitura sem roubar contraste da série. */
+.grafico .base { stroke: var(--borda); stroke-width: 1; }
 
 /* Formulários de escrita */
 .formulario { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1.2rem; }
@@ -109,3 +112,96 @@ button[disabled] { opacity: .6; cursor: progress; }
 textarea { width: 100%; box-sizing: border-box; font: inherit; background: inherit; color: inherit; border: 1px solid var(--borda); border-radius: 6px; padding: .5rem; }
 .acoes { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
 .perigo { color: var(--erro); }
+
+/* ------------------------------------------------------------------
+   Polimento: foco visível, alvos de toque e tabela no celular.
+
+   O painel é aberto no celular com frequência — é onde se confere o
+   treino logo depois de fazê-lo. Até aqui o CSS só se adaptava por
+   flex-wrap, e a tabela de séries estourava a largura da tela.
+   ------------------------------------------------------------------ */
+
+/* Pular para o conteúdo: só aparece com o teclado, e é a diferença entre
+   tabular 5 links do menu em toda página ou nenhum. */
+.pular {
+  position: absolute; left: -9999px;
+  background: var(--cartao); color: var(--texto);
+  padding: .6rem 1rem; border: 1px solid var(--destaque); border-radius: 8px;
+}
+.pular:focus { left: 1rem; top: .5rem; z-index: 10; }
+
+/* O navegador remove o contorno padrão de alguns elementos estilizados.
+   `:focus-visible` e não `:focus`: o anel só aparece para quem navega
+   pelo teclado, sem poluir o clique do mouse. */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+/* 44px é o mínimo recomendado para alvo de toque. Vale para o botão de
+   texto também: "excluir" numa linha de tabela é o alvo mais errado do
+   painel hoje. */
+button, .btn, .btn-video, .btn-texto {
+  min-height: 44px;
+}
+.btn {
+  background: var(--destaque); color: #06240f; border: 0; border-radius: 8px;
+  padding: .65rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
+}
+
+/* Cartões de métrica da página de peso. */
+.cartoes {
+  display: grid; gap: .8rem; margin: 1rem 0;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.cartoes .cartao { display: flex; flex-direction: column; gap: .2rem; }
+.rotulo {
+  font-size: .75rem; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--suave); text-align: left;
+}
+.cartoes .numero { font-size: 1.5rem; }
+/* Peso e data não precisam de uma linha inteira num monitor; no celular a
+   regra de @media devolve a largura total. */
+/* Só a partir do tablet: no celular a regra de @media devolve a linha
+   inteira para o campo, que é onde o dedo precisa dela. */
+@media (min-width: 641px) {
+  .campo-curto { max-width: 150px; }
+  .filtros input[type="date"] { width: auto; }
+}
+
+/* A lista de pesagens cresce para sempre; sem teto de altura ela empurra
+   tudo para fora da tela e o gráfico fica inalcançável no celular. */
+/* Lista de recordes: nome à esquerda, valor alinhado à direita, data embaixo.
+   Com tudo na mesma linha de texto corrido, a data quebrava no meio do nome
+   do exercício e a leitura de relance ficava impossível. */
+.lista-recordes { list-style: none; margin: 0; padding: 0; }
+.lista-recordes li {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 .8rem;
+  padding: .55rem 0; border-bottom: 1px solid var(--borda);
+}
+.lista-recordes li:last-child { border-bottom: 0; }
+.rec-nome { min-width: 0; overflow-wrap: anywhere; }
+.rec-valor { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--destaque); }
+.rec-data { grid-column: 1 / -1; font-size: .8rem; color: var(--suave); }
+
+/* A data por extenso não é um "número": herdar 1.5rem a faria competir com
+   as métricas de verdade ao lado. */
+.numero-data { font-size: 1.05rem; font-weight: 600; }
+
+.rolagem { max-height: 60vh; overflow-y: auto; border-bottom: 1px solid var(--borda); }
+
+@media (max-width: 640px) {
+  .conteudo { padding: 1rem .8rem; }
+  .topo { gap: .8rem; padding: .7rem .8rem; }
+  .menu { gap: .8rem; font-size: .95rem; order: 3; flex-basis: 100%; }
+
+  /* Rolagem horizontal própria em vez de a página inteira rolar de lado:
+     uma tabela larga não pode arrastar o cabeçalho junto. */
+  .tabela { display: block; overflow-x: auto; white-space: nowrap; }
+
+  /* Campo e botão ocupam a linha toda: no celular, filtro lado a lado
+     vira dois alvos de 40px grudados. */
+  .filtros { gap: .6rem; }
+  .filtros select, .filtros input, .filtros .btn { width: 100%; min-width: 0; max-width: none; }
+}

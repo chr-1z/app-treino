@@ -4,11 +4,13 @@
 <!-- O formulário vem ANTES do gráfico de propósito: quem abre esta página
      quase sempre acabou de se pesar e quer registrar, não consultar. -->
 <form id="form-peso" class="filtros" autocomplete="off">
-  <label for="peso">Peso (kg)</label>
-  <input id="peso" name="peso" type="number" step="0.1" min="20" max="400"
-         inputmode="decimal" required aria-describedby="ajuda-peso">
-  <label for="data">Data</label>
-  <input id="data" name="data" type="date">
+  <label>Peso (kg)
+    <input id="peso" name="peso" type="number" step="0.1" min="20" max="400"
+           class="campo-curto" inputmode="decimal" required aria-describedby="ajuda-peso">
+  </label>
+  <label>Data
+    <input id="data" name="data" type="date">
+  </label>
   <button type="submit" class="btn">Registrar</button>
 </form>
 <p id="ajuda-peso" class="vazio">
@@ -50,6 +52,7 @@
 <p id="estado-grafico" class="vazio">Carregando...</p>
 
 <h2>Pesagens</h2>
+<div class="rolagem">
 <table class="tabela">
   <caption class="rotulo">Mais recentes primeiro</caption>
   <thead>
@@ -57,6 +60,7 @@
   </thead>
   <tbody id="lista"></tbody>
 </table>
+</div>
 <p id="estado-lista" class="vazio">Carregando...</p>
 {% endblock %}
 
@@ -140,7 +144,7 @@ async function carregarLista() {
     // na mesma aba que guarda o token.
     document.getElementById("lista").innerHTML = itens.map((p) => `
       <tr>
-        <td>${window.Treino.esc(new Date(p.medido_em).toLocaleString("pt-BR"))}</td>
+        <td>${window.Treino.esc(new Date(p.medido_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))}</td>
         <td>${window.Treino.esc(p.peso_kg.toFixed(1))} kg</td>
         <td><button type="button" class="btn-texto" data-apagar="${window.Treino.esc(p.id)}"
             aria-label="Apagar pesagem de ${window.Treino.esc(p.peso_kg.toFixed(1))} kg">Apagar</button></td>
