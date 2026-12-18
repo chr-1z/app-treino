@@ -1,0 +1,41 @@
+# Segredos
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Testes e ferramentas
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Banco local
+*.sqlite3
+*.db
+
+# Android (projeto em mobile/)
+mobile/build/
+mobile/.gradle/
+mobile/local.properties
+mobile/**/build/
+*.apk
+*.aab
+# Keystore de assinatura: nunca vai para o repositório.
+*.jks
+*.keystore
+
+# Editores / SO
+.idea/
+.vscode/
+.DS_Store

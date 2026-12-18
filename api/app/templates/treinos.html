@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<p class="nota">
+  Histórico de sessões. Registrar treino é tarefa do app Android — ele
+  funciona offline na academia; aqui a web serve para revisar e corrigir.
+</p>
+<table class="tabela">
+  <thead><tr><th>Data</th><th>Duração</th><th>Séries</th><th>Volume (kg)</th><th></th></tr></thead>
+  <tbody id="corpo-treinos"><tr><td colspan="5" class="vazio">Carregando...</td></tr></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const corpo = document.getElementById("corpo-treinos");
+  try {
+    const r = await window.Treino.api("/workouts?limit=50");
+    if (!r.ok) throw new Error();
+    const itens = await r.json();
+    corpo.innerHTML = itens.length
+      ? itens.map((t) => `<tr><td>${t.data}</td><td>${t.duracao_min ?? "—"} min</td>
+          <td>${t.series}</td><td>${t.volume_kg}</td>
+          <td><a href="/treinos#${t.id}">abrir</a></td></tr>`).join("")
+      : '<tr><td colspan="5" class="vazio">Nenhum treino registrado</td></tr>';
+  } catch {
+    corpo.innerHTML = '<tr><td colspan="5" class="vazio">Não foi possível carregar agora.</td></tr>';
+  }
+})();
+</script>
+{% endblock %}

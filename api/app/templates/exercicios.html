@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<p class="nota">
+  O catálogo é montado à mão, exercício por exercício: são poucos e só meus.
+  Cada um guarda um GIF embutido no app (funciona offline, é o que lembra a
+  execução) e, opcionalmente, um link de vídeo — o botão "Vídeo" só funciona
+  com internet, por isso ele some quando o navegador está offline.
+</p>
+<div id="lista-exercicios" class="grade"><p class="vazio">Carregando...</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const alvo = document.getElementById("lista-exercicios");
+  try {
+    const r = await window.Treino.api("/exercises");
+    if (!r.ok) throw new Error();
+    const itens = await r.json();
+    alvo.innerHTML = itens.length
+      ? itens.map((e) => `
+        <article class="cartao">
+          <h2>${e.nome}</h2>
+          <p class="nota">${e.grupo_muscular || ""} ${e.equipamento ? "· " + e.equipamento : ""}</p>
+          ${e.gif_asset ? `<img class="gif" src="/static/gifs/${e.gif_asset}" alt="Execução de ${e.nome}" loading="lazy">` : ""}
+          ${e.video_url && navigator.onLine
+              ? `<a class="btn-video" href="${e.video_url}" target="_blank" rel="noopener">Vídeo</a>`
+              : `<span class="btn-video desativado" title="Disponível apenas com internet">Vídeo</span>`}
+          <p>${e.instrucoes || ""}</p>
+        </article>`).join("")
+      : '<p class="vazio">Nenhum exercício cadastrado</p>';
+  } catch {
+    alvo.innerHTML = '<p class="vazio">Não foi possível carregar agora.</p>';
+  }
+})();
+</script>
+{% endblock %}

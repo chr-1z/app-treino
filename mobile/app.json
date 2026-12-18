@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Treino",
+    "slug": "app-treino",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "apptreino",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.seuusuario.apptreino",
+      "minSdkVersion": 28,
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      "react-native-health-connect"
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

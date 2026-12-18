@@ -1,0 +1,23 @@
+# Só o Postgres para desenvolvimento local. A API roda fora do compose,
+# com uvicorn --reload: recarregar o código a cada salvamento dentro do
+# container é lento e o compose ficaria com dois propósitos misturados.
+# Em produção não há compose nenhum — lá é o Dockerfile no Render + Neon.
+services:
+  postgres:
+    image: postgres:16-alpine   # mesma versão maior do Neon e do CI
+    environment:
+      POSTGRES_USER: treino
+      POSTGRES_PASSWORD: treino
+      POSTGRES_DB: treino
+    ports:
+      - "5432:5432"
+    volumes:
+      - treino_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U treino"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  treino_pg:

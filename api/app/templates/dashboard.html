@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="grade">
+  <article class="cartao"><h2>Último treino</h2><p id="ultimo-treino" class="vazio">Carregando...</p></article>
+  <article class="cartao"><h2>Treinos nos últimos 30 dias</h2><p id="treinos-30" class="numero">—</p></article>
+  <article class="cartao"><h2>Peso corporal</h2><p id="peso-atual" class="numero">—</p>
+    <p class="nota">Pesagem é opcional; registrada à noite, quando houver.</p></article>
+  <article class="cartao"><h2>Recordes recentes</h2><ul id="prs-recentes" class="lista"><li class="vazio">Carregando...</li></ul></article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Os números vêm de /stats/summary. Se a resposta falhar (servidor ainda
+// acordando, por exemplo), mostramos o estado real em vez de zeros, que
+// seriam indistinguíveis de "não treinei".
+(async () => {
+  try {
+    const r = await window.Treino.api("/stats/summary");
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    document.getElementById("ultimo-treino").textContent = d.ultimo_treino ?? "Nenhum treino registrado";
+    document.getElementById("treinos-30").textContent = d.treinos_30_dias ?? "—";
+    document.getElementById("peso-atual").textContent = d.peso_atual_kg ? d.peso_atual_kg + " kg" : "—";
+    const ul = document.getElementById("prs-recentes");
+    ul.innerHTML = (d.prs_recentes || []).length
+      ? d.prs_recentes.map((p) => `<li>${p.exercicio}: ${p.valor} (${p.data})</li>`).join("")
+      : '<li class="vazio">Nenhum recorde ainda</li>';
+  } catch {
+    document.getElementById("ultimo-treino").textContent = "Não foi possível carregar agora.";
+    document.getElementById("prs-recentes").innerHTML = '<li class="vazio">—</li>';
+  }
+})();
+</script>
+{% endblock %}

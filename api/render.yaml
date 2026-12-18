@@ -1,0 +1,28 @@
+# Blueprint do Render. Um serviço só, de propósito: as 750 horas do plano
+# Free são um total coletivo do workspace, então separar API e web em dois
+# serviços dividiria a mesma cota ao meio sem nenhum ganho.
+services:
+  - type: web
+    name: app-treino-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    branch: main
+    # Só publica o que passou no CI; o workflow chama o deploy hook no fim.
+    autoDeployTrigger: off
+    healthCheckPath: /health
+    envVars:
+      # O banco é o Neon, não um Postgres do Render: o Postgres Free do
+      # Render é apagado depois de 30 dias (ver docs/adr/0001).
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENVIRONMENT
+        value: prod
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PYTHONUNBUFFERED
+        value: "1"

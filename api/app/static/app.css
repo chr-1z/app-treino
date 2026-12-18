@@ -1,0 +1,100 @@
+/* Painel de uso pessoal: CSS escrito à mão, sem framework.
+   Um framework por CDN custaria download extra logo depois do cold start
+   do Render, justamente no pior momento possível. */
+
+:root {
+  --fundo: #111418;
+  --cartao: #1a1f26;
+  --borda: #2a313a;
+  --texto: #e7ecf2;
+  --suave: #96a2b1;
+  --destaque: #4ade80;
+  --erro: #f87171;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---- aviso de servidor acordando ---- */
+.aviso-acordando {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .7rem 1rem;
+  background: #3b2f12; color: #fde68a;
+  border-bottom: 1px solid #5c4a1d;
+  font-size: .95rem;
+}
+.aviso-acordando.pronto { background: #12351f; color: #bbf7d0; border-color: #1f5c33; }
+.pulso {
+  width: .6rem; height: .6rem; border-radius: 50%;
+  background: currentColor; animation: pulsar 1.2s ease-in-out infinite;
+}
+@keyframes pulsar { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+/* Respeita quem pediu menos animação no sistema. */
+@media (prefers-reduced-motion: reduce) { .pulso { animation: none; } }
+
+/* ---- estrutura ---- */
+.topo {
+  display: flex; align-items: center; gap: 1.2rem;
+  padding: .8rem 1.2rem; border-bottom: 1px solid var(--borda);
+  flex-wrap: wrap;
+}
+.marca { font-weight: 700; color: var(--texto); text-decoration: none; }
+.menu { display: flex; gap: 1rem; flex: 1; flex-wrap: wrap; }
+.menu a { color: var(--suave); text-decoration: none; }
+.menu a:hover, .menu a.ativo { color: var(--destaque); }
+.conteudo { max-width: 920px; margin: 0 auto; padding: 1.2rem; }
+h1 { font-size: 1.4rem; margin: .4rem 0 1.2rem; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--suave); font-weight: 600; }
+
+/* ---- blocos ---- */
+.grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 1rem; }
+.cartao-estreito { max-width: 360px; display: flex; flex-direction: column; gap: .4rem; }
+.numero { font-size: 1.8rem; font-weight: 700; margin: 0; }
+.lista { margin: 0; padding-left: 1.1rem; }
+.vazio, .nota { color: var(--suave); font-size: .9rem; }
+.erro { color: var(--erro); font-size: .9rem; }
+
+/* ---- formulários ---- */
+label { font-size: .85rem; color: var(--suave); }
+input, select {
+  background: #0d1116; color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 8px; padding: .6rem;
+  font: inherit; width: 100%;
+}
+button {
+  background: var(--destaque); color: #06240f; border: 0; border-radius: 8px;
+  padding: .65rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
+  margin-top: .6rem;
+}
+button[disabled] { opacity: .6; cursor: progress; }
+.btn-texto { background: none; color: var(--suave); margin: 0; font-weight: 400; }
+.filtros { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem; }
+.filtros select { width: auto; min-width: 150px; }
+
+/* ---- exercícios ---- */
+.gif { width: 100%; border-radius: 8px; background: #0d1116; }
+.btn-video {
+  display: inline-block; margin: .5rem 0; padding: .35rem .8rem;
+  border: 1px solid var(--destaque); border-radius: 999px;
+  color: var(--destaque); text-decoration: none; font-size: .85rem;
+}
+/* Sem internet o botão continua visível, mas apagado: esconder faria
+   parecer que o exercício nunca teve vídeo. */
+.btn-video.desativado { border-color: var(--borda); color: var(--suave); cursor: not-allowed; }
+
+/* ---- tabela ---- */
+.tabela { width: 100%; border-collapse: collapse; }
+.tabela th, .tabela td { text-align: left; padding: .55rem .4rem; border-bottom: 1px solid var(--borda); }
+.tabela th { color: var(--suave); font-size: .85rem; font-weight: 600; }
+.tabela a { color: var(--destaque); }
+
+/* ---- gráfico ---- */
+.grafico { width: 100%; height: auto; color: var(--destaque); }
+.grafico .eixo { fill: var(--suave); font-size: 11px; }

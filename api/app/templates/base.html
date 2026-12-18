@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titulo }} · App Treino</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <!-- HTMX por CDN: não há etapa de build de JS neste projeto de propósito.
+       Um bundler exigiria Node no Dockerfile e tornaria o deploy no Render
+       mais lento e mais pesado, sem ganho nenhum para um painel deste tamanho. -->
+  <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+</head>
+<body>
+
+<!-- ------------------------------------------------------------------
+     Aviso de servidor hibernando.
+
+     O plano Free do Render derruba o serviço depois de 15 minutos sem
+     tráfego, e a primeira requisição depois disso leva cerca de 1 minuto
+     para voltar. Um spinner mudo nesse cenário parece travamento e o
+     usuário recarrega a página (o que não adianta nada e ainda reinicia a
+     contagem). Por isso o aviso é HONESTO: diz o que está acontecendo e
+     quanto tempo pode levar.
+
+     O aquecimento começa no carregamento da página, antes de qualquer
+     login: enquanto o usuário digita e-mail e senha, o servidor já está
+     saindo da hibernação. Na prática o login quase sempre cai num
+     servidor já acordado.
+     ------------------------------------------------------------------ -->
+<div id="aviso-acordando" class="aviso-acordando" hidden role="status" aria-live="polite">
+  <span class="pulso" aria-hidden="true"></span>
+  <span class="aviso-texto">Acordando o servidor, isso leva até 1 minuto. Pode continuar digitando.</span>
+</div>
+
+<header class="topo">
+  <a class="marca" href="/">App&nbsp;Treino</a>
+  <nav class="menu">
+    <a href="/" {% if titulo == 'Resumo' %}class="ativo"{% endif %}>Resumo</a>
+    <a href="/treinos" {% if titulo == 'Treinos' %}class="ativo"{% endif %}>Treinos</a>
+    <a href="/exercicios" {% if titulo == 'Exercícios' %}class="ativo"{% endif %}>Exercícios</a>
+    <a href="/evolucao" {% if titulo == 'Evolução' %}class="ativo"{% endif %}>Evolução</a>
+  </nav>
+  <button type="button" id="btn-sair" class="btn-texto">Sair</button>
+</header>
+
+<main class="conteudo">
+  <h1>{{ titulo }}</h1>
+  {% block conteudo %}{% endblock %}
+</main>
+
+<script>
+// ---------------------------------------------------------------------
+// Pré-aquecimento (warm-up) do servidor.
+// Dispara GET /health assim que a página carrega. /health não toca no
+// banco justamente para responder o mais cedo possível depois do cold
+// start. Só mostramos o aviso se a resposta demorar mais de 1,2 s —
+// com o servidor já acordado ela volta em milissegundos e o aviso
+// piscando atoa seria pior que não ter aviso nenhum.
+// ---------------------------------------------------------------------
+(function () {
+  const aviso = document.getElementById("aviso-acordando");
+  const LIMITE_MS = 1200;
+
+  const mostrarDepois = setTimeout(() => { aviso.hidden = false; }, LIMITE_MS);
+
+  const inicio = performance.now();
+  fetch("/health", { cache: "no-store" })
+    .catch(() => null)
+    .finally(() => {
+      clearTimeout(mostrarDepois);
+      const demorou = performance.now() - inicio > LIMITE_MS;
+      if (demorou) {
+        // Deixa o aviso visível por um instante trocando o texto, para o
+        // usuário entender que a espera terminou em vez de ver o aviso
+        // sumir sem explicação.
+        aviso.querySelector(".aviso-texto").textContent = "Servidor pronto.";
+        aviso.classList.add("pronto");
+        setTimeout(() => { aviso.hidden = true; }, 1500);
+      } else {
+        aviso.hidden = true;
+      }
+    });
+})();
+
+// ---------------------------------------------------------------------
+// Token de acesso.
+// Fica em memória + sessionStorage: some ao fechar a aba, o que é o
+// comportamento desejado num painel de uso pessoal. O refresh token vem
+// em cookie HttpOnly definido pela API, então o JS nunca o enxerga.
+// ---------------------------------------------------------------------
+window.Treino = {
+  token: () => sessionStorage.getItem("access_token"),
+  definirToken: (t) => sessionStorage.setItem("access_token", t),
+  limparToken: () => sessionStorage.removeItem("access_token"),
+  // Toda chamada à API JSON passa por aqui para carregar o Authorization.
+  // Todo endpoint JSON vive sob /v1. O prefixo entra aqui, num lugar só,
+  // em vez de ser repetido em cada página.
+  api: async (caminho, opcoes = {}) => {
+    if (!caminho.startsWith("/v1")) caminho = "/v1" + caminho;
+    const cabecalhos = Object.assign({ "Content-Type": "application/json" }, opcoes.headers || {});
+    const t = window.Treino.token();
+    if (t) cabecalhos["Authorization"] = "Bearer " + t;
+    const r = await fetch(caminho, Object.assign({}, opcoes, { headers: cabecalhos }));
+    if (r.status === 401) { window.Treino.limparToken(); location.href = "/login"; }
+    return r;
+  },
+};
+
+// O HTML das páginas não é protegido no servidor (veja web.py); quem
+// manda para /login é o cliente, que é quem sabe se há token.
+if (!window.Treino.token() && location.pathname !== "/login") {
+  location.href = "/login";
+}
+
+document.getElementById("btn-sair")?.addEventListener("click", () => {
+  window.Treino.limparToken();
+  location.href = "/login";
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

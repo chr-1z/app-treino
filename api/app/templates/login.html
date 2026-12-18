@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<form id="form-login" class="cartao cartao-estreito" autocomplete="on">
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" required autocomplete="username">
+
+  <label for="senha">Senha</label>
+  <input id="senha" name="senha" type="password" required autocomplete="current-password">
+
+  <button type="submit" id="btn-entrar">Entrar</button>
+  <p id="erro-login" class="erro" hidden></p>
+
+  <!-- O hash Argon2id custa alguns centenas de milissegundos de propósito
+       (ver config.py). Somado a um eventual cold start, o login pode levar
+       mais de um minuto na primeira tentativa do dia; o texto abaixo evita
+       que isso pareça defeito. -->
+  <p class="nota">
+    Primeiro acesso do dia pode demorar: o servidor gratuito hiberna
+    depois de 15 minutos parado.
+  </p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("form-login").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = document.getElementById("btn-entrar");
+  const erro = document.getElementById("erro-login");
+  erro.hidden = true;
+  btn.disabled = true;
+  btn.textContent = "Entrando...";
+  try {
+    const r = await fetch("/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: document.getElementById("email").value,
+        password: document.getElementById("senha").value,
+      }),
+    });
+    if (!r.ok) throw new Error("E-mail ou senha incorretos.");
+    const dados = await r.json();
+    window.Treino.definirToken(dados.access_token);
+    location.href = "/";
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+});
+</script>
+{% endblock %}
