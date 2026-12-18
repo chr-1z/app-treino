@@ -91,10 +91,12 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
 
 1. **App mobile sem nenhuma tela.** Existem SQLite, outbox, cliente de sync e
    módulo do Health Connect. Falta toda a interface.
-2. **Neon e Render** não provisionados. A região do `render.yaml` (`oregon`) é
-   um palpite: precisa casar com a região do Neon.
-3. **Secret `API_HEALTH_URL`** no GitHub, depois do Render existir — sem ele o
-   keep-alive não faz nada.
+2. **Produção no ar:** https://app-treino-api-xtc3.onrender.com (Render,
+   região virginia; Neon em AWS us-east-1). Contas do dono e da demo criadas na
+   subida por `app/bootstrap.py`. Segredos do GitHub: `API_HEALTH_URL` (feito)
+   e `RENDER_DEPLOY_HOOK` (o dono cola; é credencial).
+3. A rede do ambiente do Claude bloqueia `*.onrender.com`: verificar o
+   serviço pelo navegador, não com curl.
 4. **GIFs dos exercícios** não existem. Vão em `mobile/assets/exercises/` e
    `api/app/static/gifs/`.
 5. Página para registrar **peso corporal** pela web ainda não existe.
