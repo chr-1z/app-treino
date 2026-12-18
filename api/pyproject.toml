@@ -30,9 +30,17 @@ dev = [
     "mypy>=1.13",
 ]
 
+# Só `app` é pacote. Sem isto o setuptools também acha `migrations/` e se
+# recusa a instalar, por não saber qual das duas pastas é o projeto.
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Migrações são geradas pelo Alembic e nunca editadas à mão depois de
+# aplicadas: reformatá-las só criaria diff sem valor.
+extend-exclude = ["migrations/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
