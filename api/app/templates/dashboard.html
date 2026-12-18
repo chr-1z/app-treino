@@ -24,7 +24,11 @@
     document.getElementById("peso-atual").textContent = d.peso_atual_kg ? d.peso_atual_kg + " kg" : "—";
     const ul = document.getElementById("prs-recentes");
     ul.innerHTML = (d.prs_recentes || []).length
-      ? d.prs_recentes.map((p) => `<li>${p.exercicio}: ${p.valor} (${p.data})</li>`).join("")
+      // esc() no nome do exercício: é texto livre do usuário, e esta página
+      // guarda o token de acesso na mesma aba.
+      ? d.prs_recentes.map((p) =>
+          `<li>${window.Treino.esc(p.exercicio)}: ${window.Treino.esc(p.valor)}` +
+          ` (${window.Treino.esc(p.data)})</li>`).join("")
       : '<li class="vazio">Nenhum recorde ainda</li>';
   } catch {
     document.getElementById("ultimo-treino").textContent = "Não foi possível carregar agora.";

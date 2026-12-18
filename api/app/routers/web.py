@@ -69,6 +69,17 @@ def pagina_exercicios(request: Request) -> HTMLResponse:
     return _render(request, "exercicios.html", "Exercícios")
 
 
+@router.get("/peso", response_class=HTMLResponse)
+def pagina_peso(request: Request) -> HTMLResponse:
+    """Registro e histórico de peso corporal.
+
+    A leitura agregada já existia em /v1/stats/body-weight; faltava a página
+    e a escrita. O formulário vem antes do gráfico porque quem abre esta
+    página quase sempre acabou de se pesar.
+    """
+    return _render(request, "peso.html", "Peso")
+
+
 @router.get("/evolucao", response_class=HTMLResponse)
 def pagina_evolucao(request: Request) -> HTMLResponse:
     """Gráficos de 15/30/60/90 dias. Os pontos vêm de /stats via fetch."""

@@ -40,7 +40,7 @@ function desenhar(pontos) {
   const d = pontos.map((p, i) => `${i ? "L" : "M"}${px(i)},${py(p.valor)}`).join(" ");
   svg.insertAdjacentHTML("beforeend",
     `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/>` +
-    pontos.map((p, i) => `<circle cx="${px(i)}" cy="${py(p.valor)}" r="3"><title>${p.dia}: ${p.valor} kg</title></circle>`).join("") +
+    pontos.map((p, i) => `<circle cx="${px(i)}" cy="${py(p.valor)}" r="3"><title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
     `<text x="4" y="${T + 10}" class="eixo">${max}</text>` +
     `<text x="4" y="${T + H}" class="eixo">${min}</text>`);
 }
@@ -67,7 +67,9 @@ async function carregar() {
     const r = await window.Treino.api("/exercises");
     const itens = r.ok ? await r.json() : [];
     document.getElementById("exercicio").innerHTML =
-      itens.map((e) => `<option value="${e.id}">${e.nome}</option>`).join("");
+      itens.map((e) =>
+        `<option value="${window.Treino.esc(e.id)}">${window.Treino.esc(e.nome)}</option>`
+      ).join("");
   } catch { /* o estado abaixo já comunica a falha */ }
   carregar();
 })();

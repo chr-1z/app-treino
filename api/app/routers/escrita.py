@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.domain.records import recalcular_prs
-from app.models import Exercise, SetLog, UserAccount, WorkoutSession
+from app.models import BodyWeight, Exercise, SetLog, UserAccount, WorkoutSession
 from app.routers.catalog import ExercicioOut
 from app.security import ProblemException, block_demo_writes
 
@@ -88,6 +88,14 @@ class SerieIn(BaseModel):
     feita_em: datetime | None = None
 
 
+class PesagemIn(BaseModel):
+    # Faixa larga de propósito: barra erro de digitação (8,24 ou 824 em vez de
+    # 82,4), não julga o peso de ninguém.
+    peso_kg: Decimal = Field(gt=20, le=400, max_digits=5, decimal_places=2)
+    # Opcional para lançar a pesagem de ontem que ficou esquecida.
+    medido_em: datetime | None = None
+
+
 class SeriePatch(BaseModel):
     exercise_id: uuid.UUID | None = None
     peso_kg: Decimal | None = Field(default=None, gt=0, le=1000, max_digits=6, decimal_places=2)
@@ -113,6 +121,12 @@ class SerieOut(BaseModel):
     descanso_s: int | None
     aquecimento: bool
     feita_em: datetime
+
+
+class PesagemOut(BaseModel):
+    id: uuid.UUID
+    peso_kg: float
+    medido_em: datetime
 
 
 class TreinoDetalheOut(BaseModel):
@@ -141,7 +155,7 @@ def _nao_encontrado(o_que: str) -> ProblemException:
     )
 
 
-def _buscar[M: (Exercise, WorkoutSession, SetLog)](
+def _buscar[M: (Exercise, WorkoutSession, SetLog, BodyWeight)](
     db: Session, modelo: type[M], id_: uuid.UUID, usuario: UserAccount, nome: str
 ) -> M:
     """Carrega um registro vivo do usuário, ou levanta 404.
@@ -459,5 +473,71 @@ def excluir_serie(set_id: uuid.UUID, db: Banco, usuario: Usuario) -> Response:
     _tocar(serie, agora)
     db.flush()
     recalcular_prs(db, usuario.id, serie.exercise_id)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --------------------------------------------------------------------------
+# Peso corporal
+# --------------------------------------------------------------------------
+#
+# A leitura agregada (média móvel de 7 dias) já existe em
+# /v1/stats/body-weight. O que falta aqui é registrar, listar as pesagens uma
+# a uma e apagar a que foi digitada errada — a média esconde o ponto errado,
+# mas não o conserta.
+
+
+def _pesagem_out(p: BodyWeight) -> PesagemOut:
+    return PesagemOut(id=p.id, peso_kg=float(p.weight_kg), medido_em=p.measured_at)
+
+
+@router.get("/body-weight", response_model=list[PesagemOut], summary="Pesagens registradas")
+def listar_pesagens(
+    db: Banco,
+    usuario: Usuario,
+    limit: int = 60,
+) -> list[PesagemOut]:
+    # LIMIT sempre, nunca a tabela inteira: o Neon Free cobra por CU-hour e
+    # varredura completa aqui cresce para sempre, junto com o histórico.
+    limite = max(1, min(limit, 200))
+    linhas = db.scalars(
+        select(BodyWeight)
+        .where(BodyWeight.user_id == usuario.id, BodyWeight.deleted_at.is_(None))
+        .order_by(BodyWeight.measured_at.desc())
+        .limit(limite)
+    )
+    return [_pesagem_out(p) for p in linhas]
+
+
+@router.post(
+    "/body-weight",
+    response_model=PesagemOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar pesagem",
+)
+def registrar_pesagem(corpo: PesagemIn, db: Banco, usuario: Usuario) -> PesagemOut:
+    agora = _agora()
+    pesagem = BodyWeight(
+        id=uuid.uuid4(),
+        user_id=usuario.id,
+        weight_kg=corpo.peso_kg,
+        measured_at=_utc(corpo.medido_em) if corpo.medido_em else agora,
+        created_at=agora,
+        updated_at=agora,
+        sync_version=1,
+    )
+    db.add(pesagem)
+    db.commit()
+    return _pesagem_out(pesagem)
+
+
+@router.delete("/body-weight/{weight_id}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_pesagem(weight_id: uuid.UUID, db: Banco, usuario: Usuario) -> Response:
+    pesagem = _buscar(db, BodyWeight, weight_id, usuario, "Pesagem")
+    agora = _agora()
+    # Lógica, como todo o resto: um DELETE físico sumiria sem lápide e o
+    # celular continuaria com a pesagem errada para sempre.
+    pesagem.deleted_at = agora
+    _tocar(pesagem, agora)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
