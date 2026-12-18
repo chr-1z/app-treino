@@ -26,7 +26,11 @@ import logging
 import urllib.request
 from datetime import UTC, datetime, timedelta, timezone
 
-logger = logging.getLogger(__name__)
+# "uvicorn.error" e nao __name__: o uvicorn so instala handler nos loggers
+# dele. Um logger proprio escreve para lugar nenhum em producao, e foi
+# exatamente o que aconteceu — subimos o laco sem nenhuma forma de saber se
+# ele estava vivo.
+logger = logging.getLogger("uvicorn.error")
 
 # São Paulo, fixo. O Brasil não tem mais horário de verão, e `zoneinfo`
 # precisaria do pacote `tzdata` dentro da imagem só para isto.
@@ -74,7 +78,10 @@ async def manter_acordado(base_url: str) -> None:
     tenta de novo. Um keep-alive que mata o serviço que deveria manter de pé
     seria pior do que não existir.
     """
-    url = f"{base_url.rstrip('/')}/health"
+    # A marca na query serve para distinguir o auto-ping no log de acesso: o
+    # health check interno do Render bate no mesmo caminho a cada 5 segundos,
+    # e sem isso nao da para saber qual linha e nossa.
+    url = f"{base_url.rstrip('/')}/health?origem=keepalive-interno"
     logger.info("keep-alive interno ligado para %s", url)
 
     while True:
@@ -83,7 +90,7 @@ async def manter_acordado(base_url: str) -> None:
             if not dentro_da_janela(datetime.now(UTC)):
                 continue
             status = await asyncio.to_thread(_pingar, url)
-            logger.debug("keep-alive: %s devolveu %s", url, status)
+            logger.info("keep-alive interno: ping devolveu %s", status)
         except asyncio.CancelledError:
             logger.info("keep-alive interno desligado")
             raise
