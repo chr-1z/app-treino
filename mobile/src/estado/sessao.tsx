@@ -23,6 +23,13 @@ import { pendingCount } from '../sync/outbox';
 import { sincronizar, type SyncResult } from '../sync/client';
 import { API_BASE_URL } from '../config';
 
+/**
+ * O Render Free devolve 502 enquanto o container está subindo — não demora,
+ * falha rápido. Por isso o aviso de "acordando" não pode depender só de
+ * demora: tem que reagir a estes códigos também.
+ */
+const STATUS_SERVIDOR_SUBINDO = [502, 503, 504];
+
 const CHAVE_ACCESS = 'treino.access_token';
 const CHAVE_REFRESH = 'treino.refresh_token';
 const CHAVE_EMAIL = 'treino.email';
@@ -37,6 +44,8 @@ export interface EstadoSessao {
   sincronizando: boolean;
   erroSync: string | null;
   entrar: (email: string, senha: string) => Promise<void>;
+  /** True enquanto o servidor responde 502/503/504: o app está esperando subir. */
+  servidorSubindo: boolean;
   sair: () => Promise<void>;
   sincronizarAgora: () => Promise<SyncResult | null>;
   atualizarPendentes: () => Promise<void>;
@@ -53,6 +62,7 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
   const [ultimoSync, setUltimoSync] = useState<string | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
   const [erroSync, setErroSync] = useState<string | null>(null);
+  const [servidorSubindo, setServidorSubindo] = useState(false);
 
   // Abre o banco e lê o token guardado. Só isto bloqueia a primeira pintura:
   // é trabalho de disco local, da ordem de milissegundos.
@@ -83,39 +93,108 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
 
   const entrar = useCallback(async (emailInformado: string, senha: string) => {
     // Único ponto do app em que a interface espera a rede de propósito: sem
-    // token não há o que mostrar. O timeout é generoso por causa do cold start.
-    const controle = new AbortController();
-    const timer = setTimeout(() => controle.abort(), 90_000);
-    try {
-      const resposta = await fetch(`${API_BASE_URL}/v1/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailInformado.trim(), password: senha }),
-        signal: controle.signal,
-      });
+    // token não há o que mostrar.
+    //
+    // O cold start do Render aparece de DUAS formas, e tratar só uma delas
+    // deixava a tela mentindo: ou a requisição demora (o timeout cobre), ou
+    // o Render devolve 502 na hora enquanto o container sobe. No segundo caso
+    // a resposta volta em meio segundo e o usuário via "Falha no login (HTTP
+    // 502)", como se fosse culpa dele. Aqui o 502 é tratado pelo que é —
+    // servidor subindo — e a tentativa se repete sozinha.
+    const TENTATIVAS = 6;
+    const ESPERA_MS = 12_000;
 
-      if (!resposta.ok) {
-        // 401 e 429 são os dois que o usuário precisa distinguir: senha errada
-        // e "tentou demais". Qualquer outro vira mensagem genérica.
-        if (resposta.status === 401) throw new Error('E-mail ou senha incorretos.');
-        if (resposta.status === 429) throw new Error('Muitas tentativas. Aguarde um minuto.');
-        throw new Error(`Falha no login (HTTP ${resposta.status}).`);
+    setServidorSubindo(false);
+    let ultimoErro: Error | null = null;
+
+    for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa += 1) {
+      const controle = new AbortController();
+      const timer = setTimeout(() => controle.abort(), 90_000);
+      try {
+        const resposta = await fetch(`${API_BASE_URL}/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailInformado.trim(), password: senha }),
+          signal: controle.signal,
+        });
+
+        if (STATUS_SERVIDOR_SUBINDO.includes(resposta.status)) {
+          setServidorSubindo(true);
+          ultimoErro = new Error(
+            'O servidor ainda está subindo. Ele hiberna no plano gratuito; tente de novo em um minuto.',
+          );
+          if (tentativa < TENTATIVAS) {
+            await new Promise((r) => setTimeout(r, ESPERA_MS));
+            continue;
+          }
+          throw ultimoErro;
+        }
+
+        if (!resposta.ok) {
+          // Cada um destes o usuário precisa distinguir: senha errada,
+          // "tentou demais" e conta bloqueada pedem ações diferentes.
+          if (resposta.status === 401) throw new Error('E-mail ou senha incorretos.');
+          if (resposta.status === 429)
+            throw new Error('Muitas tentativas. Aguarde um minuto.');
+          if (resposta.status === 423)
+            throw new Error(
+              'Conta bloqueada por 15 minutos após tentativas seguidas de senha errada.',
+            );
+          throw new Error(`Falha no login (HTTP ${resposta.status}).`);
+        }
+
+        const corpo = (await resposta.json()) as {
+          access_token: string;
+          refresh_token: string;
+        };
+        await Promise.all([
+          SecureStore.setItemAsync(CHAVE_ACCESS, corpo.access_token),
+          SecureStore.setItemAsync(CHAVE_REFRESH, corpo.refresh_token),
+          SecureStore.setItemAsync(CHAVE_EMAIL, emailInformado.trim()),
+        ]);
+        setToken(corpo.access_token);
+        setEmail(emailInformado.trim());
+        setServidorSubindo(false);
+        return;
+      } finally {
+        clearTimeout(timer);
       }
-
-      const corpo = (await resposta.json()) as {
-        access_token: string;
-        refresh_token: string;
-      };
-      await Promise.all([
-        SecureStore.setItemAsync(CHAVE_ACCESS, corpo.access_token),
-        SecureStore.setItemAsync(CHAVE_REFRESH, corpo.refresh_token),
-        SecureStore.setItemAsync(CHAVE_EMAIL, emailInformado.trim()),
-      ]);
-      setToken(corpo.access_token);
-      setEmail(emailInformado.trim());
-    } finally {
-      clearTimeout(timer);
     }
+
+    throw ultimoErro ?? new Error('Não foi possível entrar.');
+  }, []);
+
+  /**
+   * Troca o refresh token por um par novo.
+   *
+   * O access token dura 15 minutos e a sincronização roda a cada 30: sem isto
+   * a SEGUNDA sincronização do dia já ia com token vencido, levava 401, e a
+   * fila crescia até o dono sair e entrar de novo. O refresh era guardado no
+   * login e nunca lido.
+   */
+  const renovarToken = useCallback(async (): Promise<string | null> => {
+    const refresh = await SecureStore.getItemAsync(CHAVE_REFRESH);
+    if (!refresh) return null;
+
+    const resposta = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refresh }),
+    });
+    if (!resposta.ok) return null;
+
+    const corpo = (await resposta.json()) as {
+      access_token: string;
+      refresh_token: string;
+    };
+    // O servidor ROTACIONA: o refresh apresentado morre. Guardar o novo não
+    // é opcional — sem isso a próxima renovação falha.
+    await Promise.all([
+      SecureStore.setItemAsync(CHAVE_ACCESS, corpo.access_token),
+      SecureStore.setItemAsync(CHAVE_REFRESH, corpo.refresh_token),
+    ]);
+    setToken(corpo.access_token);
+    return corpo.access_token;
   }, []);
 
   const sair = useCallback(async () => {
@@ -133,7 +212,17 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
     setSincronizando(true);
     setErroSync(null);
     try {
-      const resultado = await sincronizar(db, API_BASE_URL, token);
+      let resultado = await sincronizar(db, API_BASE_URL, token);
+
+      // 401 aqui quase sempre é só o access token de 15 minutos vencido.
+      // Renova e tenta uma vez; se o refresh também falhou, aí sim a sessão
+      // acabou de verdade.
+      if (resultado.erro?.includes('401')) {
+        const novo = await renovarToken();
+        if (novo) resultado = await sincronizar(db, API_BASE_URL, novo);
+        else await sair();
+      }
+
       if (resultado.erro) setErroSync(resultado.erro);
       else setUltimoSync(new Date().toISOString());
       setPendentes(await pendingCount(db));
@@ -141,7 +230,7 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
     } finally {
       setSincronizando(false);
     }
-  }, [db, token, sincronizando]);
+  }, [db, token, sincronizando, renovarToken, sair]);
 
   // Sincroniza ao abrir e a cada 30 min. Nunca na ação do usuário: a tela já
   // respondeu antes de qualquer coisa chegar perto da rede.
@@ -165,6 +254,7 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
       ultimoSync,
       sincronizando,
       erroSync,
+      servidorSubindo,
       entrar,
       sair,
       sincronizarAgora,
@@ -179,6 +269,7 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
       ultimoSync,
       sincronizando,
       erroSync,
+      servidorSubindo,
       entrar,
       sair,
       sincronizarAgora,

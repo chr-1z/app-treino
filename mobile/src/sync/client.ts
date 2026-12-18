@@ -62,17 +62,39 @@ async function gravarEstado(db: SQLiteDatabase, chave: string, valor: string): P
   );
 }
 
+/**
+ * Identidade do lote: as chaves das entradas, em ordem, condensadas.
+ *
+ * Qualquer operação a mais ou a menos muda a chave, que é exatamente o que
+ * se quer — reenvio do MESMO lote reaproveita a resposta; lote diferente é
+ * requisição nova.
+ */
+export function chaveDoLote(lote: OutboxEntry[]): string {
+  const material = lote.map((e) => e.idempotency_key).join('|');
+  // djb2: não precisa ser criptográfico, só estável e barato. A chave do
+  // primeiro item entra junto para o valor continuar legível no servidor.
+  let hash = 5381;
+  for (let i = 0; i < material.length; i += 1) {
+    hash = ((hash << 5) + hash + material.charCodeAt(i)) >>> 0;
+  }
+  return `${lote[0]?.idempotency_key ?? 'vazio'}-${lote.length}-${hash.toString(16)}`;
+}
+
 async function enviarLote(
   baseUrl: string,
   token: string,
   lote: OutboxEntry[],
 ): Promise<{ applied: number; rejected: { id: string; reason: string }[] }> {
-  // Todas as operações do lote compartilham a mesma Idempotency-Key, porque é
-  // o LOTE que é reenviado em caso de timeout, não cada operação isolada.
-  // `enviarLote` só é chamada com lote não vazio; a checagem existe para o
-  // compilador em modo estrito, não por dúvida sobre o fluxo.
-  const chave = lote[0]?.idempotency_key;
-  if (!chave) throw new Error('lote vazio chegou ao envio');
+  // Todas as operações do lote compartilham uma Idempotency-Key, porque é o
+  // LOTE que é reenviado em caso de timeout, não cada operação isolada.
+  //
+  // A chave vem do CONJUNTO de operações, não da primeira entrada. Usar
+  // `lote[0].idempotency_key` parecia equivalente e não era: depois de um
+  // envio cuja resposta se perdeu, a fila ganha operações novas, o lote
+  // seguinte começa na mesma entrada e repete a chave — o servidor reconhece
+  // a chave, devolve a resposta antiga sem aplicar nada, e o cliente apaga da
+  // fila operações que nunca chegaram. Perda silenciosa de treino.
+  const chave = chaveDoLote(lote);
 
   const resposta = await comTimeout(
     `${baseUrl}/v1/sync/push`,
@@ -133,14 +155,43 @@ async function puxarMudancas(
     // O cursor NUNCA retrocede. Com relógios levemente dessincronizados entre
     // o servidor e o aparelho, aceitar um cursor menor reprocessaria o mesmo
     // intervalo indefinidamente.
-    if (corpo.next_cursor > cursor) {
+    const avancou = corpo.next_cursor > cursor;
+    if (avancou) {
       cursor = corpo.next_cursor;
       await gravarEstado(db, 'api_cursor', cursor);
     }
-    temMais = Boolean(corpo.has_more);
+
+    // Sem esta guarda, um `has_more: true` com cursor parado gira o laço para
+    // sempre com o app em primeiro plano, gastando bateria e dados.
+    temMais = Boolean(corpo.has_more) && avancou;
   }
 
   return total;
+}
+
+/**
+ * Colunas que cada tabela local realmente tem, lidas uma vez do próprio banco.
+ *
+ * O servidor devolve a linha inteira, incluindo `user_id`, que não existe no
+ * SQLite do aparelho — lá só há os dados de um usuário, então a coluna seria
+ * redundante. Montar o INSERT a partir das chaves do JSON estourava com
+ * "table exercise has no column named user_id" e derrubava a transação do
+ * lote: nenhuma mudança vinda do servidor jamais chegava ao celular.
+ *
+ * O cache evita um PRAGMA por registro num pull de centenas de linhas.
+ */
+const colunasPorTabela = new Map<string, Set<string>>();
+
+async function colunasLocais(db: SQLiteDatabase, tabela: string): Promise<Set<string>> {
+  const emCache = colunasPorTabela.get(tabela);
+  if (emCache) return emCache;
+
+  const linhas = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${tabela})`,
+  );
+  const nomes = new Set(linhas.map((l) => l.name));
+  colunasPorTabela.set(tabela, nomes);
+  return nomes;
 }
 
 /**
@@ -161,7 +212,9 @@ async function aplicarRegistro(
 
   if (local && !(String(registro.updated_at) > local.updated_at)) return;
 
-  const colunas = Object.keys(registro);
+  const aceitas = await colunasLocais(db, tabela);
+  const colunas = Object.keys(registro).filter((c) => aceitas.has(c));
+  if (colunas.length === 0) return;
   const marcadores = colunas.map(() => '?').join(',');
   const atribuicoes = colunas.map((c) => `${c} = excluded.${c}`).join(', ');
 
@@ -189,8 +242,33 @@ export async function sincronizar(
 
       try {
         const resultado = await enviarLote(baseUrl, token, lote);
-        await ack(db, lote.map((e) => e.id));
+
+        // Só sai da fila o que o servidor confirmou. O que ele REJEITOU
+        // (conflito, dono errado, campo desconhecido) fica, com o motivo
+        // gravado, e aparece na aba de Sincronização. Apagar tudo às cegas
+        // fazia a série rejeitada sumir sem o dono nunca saber.
+        const rejeitadas = new Map(
+          (resultado.rejected ?? []).map((r) => [r.id, r.reason]),
+        );
+        const aplicadas = lote.filter((e) => !rejeitadas.has(e.entity_id));
+        await ack(db, aplicadas.map((e) => e.id));
+
+        for (const entrada of lote) {
+          const motivo = rejeitadas.get(entrada.entity_id);
+          if (motivo) await recordFailure(db, entrada.id, motivo);
+        }
+
         enviadas += resultado.applied;
+
+        // Lote inteiro rejeitado: insistir agora repetiria a mesma rejeição
+        // para sempre e travaria a fila.
+        if (aplicadas.length === 0) {
+          return {
+            enviadas,
+            recebidas: 0,
+            erro: `${rejeitadas.size} operação(ões) rejeitada(s) pelo servidor`,
+          };
+        }
       } catch (e) {
         // Backoff fica a cargo de quem agenda a sincronização. Aqui apenas
         // registramos e paramos: insistir agora só gastaria bateria.

@@ -24,7 +24,7 @@ import { useSessao } from '../src/estado/sessao';
 import { cores, espaco, raio, tipo } from '../src/tema';
 
 export default function Login() {
-  const { entrar } = useSessao();
+  const { entrar, servidorSubindo } = useSessao();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -116,12 +116,13 @@ export default function Login() {
           />
         </View>
 
-        {acordando ? (
+        {acordando || servidorSubindo ? (
           <View style={[e.aviso, { borderColor: cores.borda }]}>
             <Text style={tipo.corpo}>Acordando o servidor…</Text>
             <Text style={[tipo.fraco, { marginTop: espaco.xs }]}>
-              No plano gratuito ele hiberna depois de 15 minutos parado. A primeira
-              entrada do dia leva cerca de um minuto; depois fica rápido.
+              No plano gratuito ele hiberna depois de 15 minutos parado. O app
+              está tentando sozinho — a primeira entrada do dia leva cerca de um
+              minuto, depois fica rápido.
             </Text>
           </View>
         ) : null}

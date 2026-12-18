@@ -138,6 +138,34 @@ serviço e migrando. Ela precisa casar com a região do Neon — API e banco em
 continentes diferentes somam ~120 ms **por consulta**. O Render não tem região
 na América do Sul.
 
+**`android.minSdkVersion` no `app.json` não existe.** O Expo ignora a chave
+em silêncio, e o template fica com `minSdk 24`. O Health Connect exige 26, e
+o build nativo morre no merge do manifesto — não no CI, que não compila
+nativo. Quem define isso é o plugin `expo-build-properties`.
+
+**`npm install` instala a versão errada de pacote do Expo.** Use
+`npx expo install <pacote>`: ele resolve a versão compatível com o SDK. O
+`expo-status-bar` entrou como `^58` num projeto SDK 52 e passou por `tsc` e
+por `jest` sem reclamar; só o build nativo acusou.
+
+**Kotlin 1.9.24 x Compose Compiler 1.5.15.** O `expo-modules-core` usa o
+Compose Compiler 1.5.15, que exige Kotlin 1.9.25; o plugin do React Native
+traz 1.9.24. O `ext.kotlinVersion` do `build.gradle` sozinho não resolve: sem
+versão no `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')`, quem vence
+é a do React Native. Quem conserta é `kotlinVersion` no
+`expo-build-properties` — ele reescreve justamente essa linha.
+
+**Dependência transitiva do `expo-router` resolve para versão errada.** O
+`react-native-screens` não estava declarado no `package.json` e entrava de
+carona, resolvendo para a 4.31 — nova demais para o React Native 0.76. O
+bundle morre em `Unknown prop type for "onAppear"`. O `expo-router@4.0.22`
+também usa `query-string` sem declarar. Os dois estão declarados agora.
+
+**Verifique o bundle, não só o `tsc`.** Nada disso aparece em `tsc` nem em
+`jest`: são erros de resolução e de versão nativa, que só o Metro acusa.
+`npx expo export --platform android` empacota o app inteiro em segundos e
+pega tudo de uma vez — rode antes de empacotar um APK.
+
 **Expo Dev Build, não Expo Go.** O Health Connect exige código nativo. Migrar
 depois custa caro.
 
@@ -159,6 +187,42 @@ o Resumo lia `valor` e `data` em `prs_recentes`, mas a API devolve `value` e
 `achieved_at`. Todo recorde aparecia como "Exercício: ()" — sem erro no
 console, sem 404, sem nada. Ao consumir um endpoint novo pela web, confira o
 schema em `app/routers/` e trave com teste em `tests/api/test_web.py`.
+
+**O servidor devolve `user_id`; o SQLite do app não tem essa coluna.** O
+`pull` montava o INSERT a partir das chaves do JSON e estourava com "table
+exercise has no column named user_id", derrubando a transação do lote: nada
+vindo do servidor jamais chegava ao aparelho. O cliente filtra as colunas
+pelo `PRAGMA table_info` da tabela local.
+
+**A `Idempotency-Key` identifica o LOTE, não a primeira operação.** Usar
+`lote[0].idempotency_key` parece equivalente e não é: depois de um envio cuja
+resposta se perdeu, a fila ganha operações novas, o lote seguinte começa na
+mesma entrada e repete a chave. O servidor reconhece, devolve a resposta
+antiga sem aplicar nada, e o app apaga da fila o que nunca chegou. A chave
+vem do conjunto de operações — ver `chaveDoLote` e seus testes.
+
+**O access token dura 15 minutos; a sincronização roda a cada 30.** Sem usar
+o refresh token, a SEGUNDA sincronização do dia já vai vencida e leva 401. O
+refresh era guardado no login e nunca lido. O servidor ROTACIONA: o refresh
+apresentado morre, então o novo precisa ser guardado.
+
+**Cold start do Render aparece como 502, não só como demora.** O container
+subindo responde 502/503/504 em meio segundo. Tratar só o timeout fazia a
+tela de login dizer "Falha no login (HTTP 502)", como se fosse senha errada.
+
+**O cron do GitHub Actions é melhor esforço: ele descarta execuções.** Em
+18/12/2026 o keep-alive de 10 em 10 minutos rodou UMA vez em vez de ~60. O
+serviço ficou três horas sem tráfego, hibernou e **travou no cold start**:
+502 por três horas, sem um log sequer, e o `Restart service` não resolveu —
+só um `Deploy latest commit`. Por isso existe `app/keep_alive.py`, que mantém
+o serviço de pé por dentro. Os dois são necessários: o GitHub ACORDA o que
+está hibernado, coisa que um serviço hibernado não pode fazer por si.
+
+**A janela do keep-alive existe nos DOIS lugares e tem que ser a mesma.**
+`.github/workflows/keep-alive.yml` e `app/keep_alive.py`: 05h00–19h50 de São
+Paulo. Ampliar para 24/7 gastaria 744 das 750 horas coletivas do Render e
+derrubaria a produção antes do fim do mês. `tests/unit/test_keep_alive.py`
+trava a janela.
 
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.
