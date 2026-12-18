@@ -69,7 +69,10 @@ async function enviarLote(
 ): Promise<{ applied: number; rejected: { id: string; reason: string }[] }> {
   // Todas as operações do lote compartilham a mesma Idempotency-Key, porque é
   // o LOTE que é reenviado em caso de timeout, não cada operação isolada.
-  const chave = lote[0].idempotency_key;
+  // `enviarLote` só é chamada com lote não vazio; a checagem existe para o
+  // compilador em modo estrito, não por dúvida sobre o fluxo.
+  const chave = lote[0]?.idempotency_key;
+  if (!chave) throw new Error('lote vazio chegou ao envio');
 
   const resposta = await comTimeout(
     `${baseUrl}/v1/sync/push`,

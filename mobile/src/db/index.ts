@@ -25,7 +25,10 @@ async function aplicarMigracoes(db: SQLite.SQLiteDatabase): Promise<void> {
   if (versaoAtual >= MIGRATIONS.length) return;
 
   for (let i = versaoAtual; i < MIGRATIONS.length; i += 1) {
-    await db.execAsync(MIGRATIONS[i]);
+    const passo = MIGRATIONS[i];
+    // O laço é limitado por MIGRATIONS.length, então `passo` sempre existe; a
+    // checagem está aqui só para o compilador em modo estrito.
+    if (passo) await db.execAsync(passo);
   }
 
   // PRAGMA não aceita parâmetro vinculado, daí a interpolação. O valor vem de

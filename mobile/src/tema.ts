@@ -11,6 +11,8 @@
  * importa na tela é sempre a mesma coisa: o peso e as repetições.
  */
 
+import { StyleSheet } from 'react-native';
+
 export const cores = {
   // Preto levemente quente: preto puro (#000) cria halo nas telas OLED do S24.
   fundo: '#0E0F0D',
@@ -48,33 +50,36 @@ export const raio = {
 /**
  * `tabularNums` em tudo que é número: sem isso a largura do dígito muda e a
  * coluna de carga "dança" a cada série registrada.
+ *
+ * Passa por `StyleSheet.create` e não por objeto literal porque `as const`
+ * deixaria `fontVariant` como tupla somente-leitura, que o tipo do RN recusa.
  */
-export const tipo = {
+export const tipo = StyleSheet.create({
   numeroGrande: {
     fontSize: 44,
-    fontWeight: '700' as const,
+    fontWeight: '700',
     color: cores.texto,
-    fontVariant: ['tabular-nums' as const],
+    fontVariant: ['tabular-nums'],
   },
   numero: {
     fontSize: 22,
-    fontWeight: '600' as const,
+    fontWeight: '600',
     color: cores.texto,
-    fontVariant: ['tabular-nums' as const],
+    fontVariant: ['tabular-nums'],
   },
-  titulo: { fontSize: 20, fontWeight: '700' as const, color: cores.texto },
+  titulo: { fontSize: 20, fontWeight: '700', color: cores.texto },
   corpo: { fontSize: 15, color: cores.texto },
   fraco: { fontSize: 13, color: cores.textoFraco },
   // Maiúsculas com espaçamento para rótulo curto: dá hierarquia sem precisar
   // de mais um tamanho de fonte.
   rotulo: {
     fontSize: 11,
-    fontWeight: '700' as const,
+    fontWeight: '700',
     letterSpacing: 1.1,
-    textTransform: 'uppercase' as const,
+    textTransform: 'uppercase',
     color: cores.textoFraco,
   },
-} as const;
+});
 
 /** Alvo mínimo de toque. 48dp é o mínimo do Material; aqui é piso, não teto. */
 export const ALVO_TOQUE = 52;

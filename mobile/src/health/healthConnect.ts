@@ -141,22 +141,36 @@ export async function sincronizarSaude(db: SQLiteDatabase): Promise<number> {
     for (;;) {
       const resposta = await getChanges({ changesToken: token });
 
-      for (const mudanca of resposta.changes ?? []) {
-        if (mudanca.changeType === 'Upsert') {
-          await gravarMetrica(db, mudanca.record.recordType as TipoRegistro, mudanca.record);
-        } else {
-          // Exclusão feita no Samsung Health. É por isso que o
-          // health_connect_id precisa ser persistido: sem ele não há como
-          // saber qual linha esta exclusão se refere.
-          await db.runAsync(
-            `UPDATE health_metric
-                SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1
-              WHERE health_connect_id = ?`,
-            new Date().toISOString(),
-            new Date().toISOString(),
-            mudanca.recordId,
-          );
-        }
+      // O token expirado NÃO vem como exceção: vem como `changesTokenExpired`
+      // na resposta, com a lista de mudanças vazia. Tratar isso só no `catch`
+      // fazia o app aceitar silenciosamente um ciclo sem nenhuma mudança e
+      // seguir gravando o mesmo token morto — nenhuma métrica nova entraria,
+      // e nada apareceria como erro.
+      if (resposta.changesTokenExpired) {
+        throw new Error('changes token expirado');
+      }
+
+      for (const mudanca of resposta.upsertionChanges) {
+        await gravarMetrica(
+          db,
+          mudanca.record.recordType as TipoRegistro,
+          mudanca.record as unknown as Record<string, unknown>,
+        );
+        total += 1;
+      }
+
+      for (const exclusao of resposta.deletionChanges) {
+        // Exclusão feita no Samsung Health. É por isso que o health_connect_id
+        // precisa ser persistido: sem ele não há como saber a qual linha esta
+        // exclusão se refere.
+        await db.runAsync(
+          `UPDATE health_metric
+              SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1
+            WHERE health_connect_id = ?`,
+          new Date().toISOString(),
+          new Date().toISOString(),
+          exclusao.recordId,
+        );
         total += 1;
       }
 
