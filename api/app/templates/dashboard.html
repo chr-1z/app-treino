@@ -48,8 +48,12 @@ const RECORDE = {
     const dataCurta = (iso) =>
       new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 
+    // No cartão a data vai no formato numérico: "16 de dez. de 2026" quebra
+    // em duas linhas e desalinha a linha de métricas.
     document.getElementById("ultimo-treino").textContent =
-      d.ultimo_treino ? dataCurta(d.ultimo_treino) : "Nenhum treino registrado";
+      d.ultimo_treino
+        ? new Date(d.ultimo_treino).toLocaleDateString("pt-BR")
+        : "Nenhum treino";
     document.getElementById("treinos-30").textContent = d.treinos_30_dias ?? "—";
     // Uma casa decimal: a segunda é ruído de balança, não informação.
     document.getElementById("peso-atual").textContent =
