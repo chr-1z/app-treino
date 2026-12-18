@@ -7,6 +7,7 @@ e em desenvolvimento num arquivo .env que o .gitignore ignora.
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +16,17 @@ class Settings(BaseSettings):
 
     # Banco
     database_url: str = "postgresql+psycopg://treino:treino@localhost:5432/treino"
+
+    @field_validator("database_url")
+    @classmethod
+    def _usar_psycopg3(cls, url: str) -> str:
+        """O Neon entrega `postgresql://...`, e com esse prefixo o SQLAlchemy
+        procura o psycopg2, que não está instalado. Trocar aqui deixa colar a
+        string do Neon no Render exatamente como ela vem."""
+        for prefixo in ("postgres://", "postgresql://"):
+            if url.startswith(prefixo):
+                return "postgresql+psycopg://" + url[len(prefixo) :]
+        return url
 
     # Autenticação
     jwt_secret: str = "troque-isto-em-producao"
