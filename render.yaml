@@ -6,7 +6,9 @@ services:
     name: app-treino-api
     runtime: docker
     plan: free
-    region: oregon
+    # Mesma região do Neon (AWS us-east-1). Banco e API em regiões
+    # diferentes somariam ~120 ms a cada consulta. Não dá para mudar depois.
+    region: virginia
     dockerfilePath: ./api/Dockerfile
     dockerContext: ./api
     branch: main
