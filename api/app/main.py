@@ -22,6 +22,15 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    from app.bootstrap import garantir_contas
+    from app.database import SessionLocal
+
+    if settings.bootstrap_contas:
+        db = SessionLocal()
+        try:
+            garantir_contas(db, settings)
+        finally:
+            db.close()
     yield
 
 

@@ -25,6 +25,13 @@ services:
       - key: ENVIRONMENT
         value: prod
       - key: CORS_ORIGINS
+        value: https://app-treino-api-xtc3.onrender.com
+      # Cria a conta do dono e a demo na subida (app/bootstrap.py).
+      - key: BOOTSTRAP_CONTAS
+        value: "true"
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
         sync: false
       - key: PYTHONUNBUFFERED
         value: "1"

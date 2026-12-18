@@ -42,6 +42,11 @@ class Settings(BaseSettings):
 
     # Aplicação
     environment: Literal["dev", "prod"] = "dev"
+    # Conta do dono, criada na subida (ver app/bootstrap.py). Vazias = não cria.
+    # Desligado por padrão para testes e dev local não tocarem num banco real.
+    bootstrap_contas: bool = False
+    owner_email: str = ""
+    owner_password: str = ""
     cors_origins: str = "http://localhost:8000"
     sync_page_size: int = 500
     idempotency_ttl_hours: int = 24
