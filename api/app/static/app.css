@@ -98,3 +98,14 @@ button[disabled] { opacity: .6; cursor: progress; }
 /* ---- gráfico ---- */
 .grafico { width: 100%; height: auto; color: var(--destaque); }
 .grafico .eixo { fill: var(--suave); font-size: 11px; }
+
+/* Formulários de escrita */
+.formulario { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1.2rem; }
+.formulario label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; color: var(--suave); flex: 1; }
+.formulario .check { flex-direction: row; align-items: center; gap: .5rem; }
+.formulario .check input { width: auto; }
+.linha { display: flex; gap: .8rem; flex-wrap: wrap; }
+.linha label { min-width: 120px; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; background: inherit; color: inherit; border: 1px solid var(--borda); border-radius: 6px; padding: .5rem; }
+.acoes { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
+.perigo { color: var(--erro); }

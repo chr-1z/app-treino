@@ -14,6 +14,8 @@ descrito abaixo: a página precisa carregar ANTES do login para conseguir
 acordar o servidor enquanto o usuário digita.
 """
 
+import uuid
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -53,6 +55,13 @@ def pagina_login(request: Request) -> HTMLResponse:
 @router.get("/treinos", response_class=HTMLResponse)
 def pagina_treinos(request: Request) -> HTMLResponse:
     return _render(request, "treinos.html", "Treinos")
+
+
+@router.get("/treinos/{workout_id}", response_class=HTMLResponse)
+def pagina_treino(request: Request, workout_id: uuid.UUID) -> HTMLResponse:
+    """Um treino e suas séries. O id só é validado como UUID aqui; se o treino
+    existe e é do usuário quem decide é a API, quando a página o busca."""
+    return _render(request, "treino.html", "Treino")
 
 
 @router.get("/exercicios", response_class=HTMLResponse)

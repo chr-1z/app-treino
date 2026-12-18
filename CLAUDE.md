@@ -77,33 +77,35 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
 
 ## Estado atual
 
-**Funcionando e verificado contra Postgres real:**
+**Funcionando:**
 
 - API completa: auth (3 perfis), sincronização, estatísticas, catálogo
-- Painel web: 5 páginas, somente leitura
-- 118 testes passando, 93% de cobertura
-- Migração aplicada, revertida e reaplicada
+- Escrita pela web: `routers/escrita.py` — POST/PATCH/DELETE de exercício,
+  treino e série, com PR recalculado a cada mudança
+- Painel web: 6 páginas; cadastro de exercícios e lançamento de séries em
+  `/exercicios` e `/treinos/{id}`
+- 144 testes passando, 96% de cobertura; mypy e ruff limpos
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
 
 **Pendente, em ordem de impacto:**
 
-1. **21 erros de `mypy`** — o CI falha enquanto não forem corrigidos. São rasos:
-   anotações faltando em 4 funções de `routers/stats.py`, e o mypy não
-   entendendo o dicionário `SYNCABLE_MODELS` em `routers/sync.py`.
-2. **Não existe escrita pela web.** Faltam `POST`/`PATCH` de exercício, sessão e
-   série, e os formulários correspondentes. Hoje só se escreve via
-   `/v1/sync/push`, que é o app. **Este é o bloqueio que separa o projeto de
-   ser utilizável.**
-3. **App mobile sem nenhuma tela.** Existem SQLite, outbox, cliente de sync e
+1. **App mobile sem nenhuma tela.** Existem SQLite, outbox, cliente de sync e
    módulo do Health Connect. Falta toda a interface.
-4. **`.github/workflows/` pode não estar no repositório** — conferir.
-5. **Neon e Render** ainda não provisionados quando este arquivo foi escrito.
-6. **GIFs dos exercícios** não existem. Vão em `mobile/assets/exercises/` e
+2. **Neon e Render** não provisionados. A região do `render.yaml` (`oregon`) é
+   um palpite: precisa casar com a região do Neon.
+3. **Secret `API_HEALTH_URL`** no GitHub, depois do Render existir — sem ele o
+   keep-alive não faz nada.
+4. **GIFs dos exercícios** não existem. Vão em `mobile/assets/exercises/` e
    `api/app/static/gifs/`.
+5. Página para registrar **peso corporal** pela web ainda não existe.
 
 ## Armadilhas já descobertas
 
 Cada uma destas custou tempo. Não repita.
+
+**Texto do usuário no `innerHTML`.** Com a escrita pela web, nome de exercício
+é texto livre. Todo dado da API inserido em HTML passa por `Treino.esc()`
+(definido em `base.html`). Sem isso é XSS na página que guarda o token.
 
 **Domínio `.local` em e-mail.** `EmailStr` do Pydantic recusa domínios de uso
 especial. A conta demo usava `@app-treino.local` e **jamais conseguiria logar**.

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<p><a href="/treinos" class="btn-texto">← Treinos</a></p>
+
+<section class="cartao">
+  <h2 id="cabecalho">Carregando...</h2>
+  <label>Notas <textarea id="notas" rows="2"></textarea></label>
+  <div class="acoes">
+    <button id="salvar-notas" class="btn-texto">Salvar notas</button>
+    <button id="finalizar">Finalizar treino</button>
+    <button id="excluir-treino" class="btn-texto perigo">Excluir treino</button>
+  </div>
+  <p id="msg-treino" class="erro" role="alert"></p>
+</section>
+
+<form id="form-serie" class="cartao formulario">
+  <h2 id="titulo-serie">Nova série</h2>
+  <label>Exercício <select name="exercise_id" required></select></label>
+  <div class="linha">
+    <label>Peso (kg) <input name="peso_kg" type="number" step="0.25" min="0.25" max="1000" required inputmode="decimal"></label>
+    <label>Repetições <input name="reps" type="number" min="1" max="1000" required inputmode="numeric"></label>
+    <label>RPE <input name="rpe" type="number" step="0.5" min="1" max="10" inputmode="decimal"></label>
+    <label>Descanso (s) <input name="descanso_s" type="number" min="0" max="3600" inputmode="numeric"></label>
+  </div>
+  <label class="check"><input name="aquecimento" type="checkbox"> Aquecimento (não conta para PR)</label>
+  <div class="acoes">
+    <button type="submit">Salvar série</button>
+    <button type="button" id="cancelar-serie" class="btn-texto" hidden>Cancelar edição</button>
+  </div>
+  <p id="msg-serie" class="erro" role="alert"></p>
+</form>
+
+<table class="tabela">
+  <thead><tr><th>#</th><th>Exercício</th><th>Peso</th><th>Reps</th><th>RPE</th><th></th></tr></thead>
+  <tbody id="corpo-series"><tr><td colspan="6" class="vazio">Carregando...</td></tr></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const T = window.Treino, esc = T.esc;
+  const id = location.pathname.split("/").pop();
+  const form = document.getElementById("form-serie");
+  const msgSerie = document.getElementById("msg-serie");
+  const msgTreino = document.getElementById("msg-treino");
+  let series = [];
+  let editando = null;
+
+  const fmt = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+  function desenhar(t) {
+    series = t.series;
+    document.getElementById("cabecalho").textContent =
+      "Treino de " + fmt(t.iniciado_em) + (t.finalizado_em ? " — finalizado" : " — em andamento");
+    document.getElementById("notas").value = t.notas;
+    document.getElementById("finalizar").hidden = !!t.finalizado_em;
+    document.getElementById("corpo-series").innerHTML = series.length
+      ? series.map((s) => `<tr${s.aquecimento ? ' class="nota"' : ""}>
+          <td>${s.numero}</td><td>${esc(s.exercicio)}${s.aquecimento ? " (aq.)" : ""}</td>
+          <td>${s.peso_kg} kg</td><td>${s.reps}</td><td>${s.rpe ?? "—"}</td>
+          <td><button class="btn-texto" data-editar="${s.id}">editar</button>
+              <button class="btn-texto perigo" data-excluir="${s.id}">excluir</button></td></tr>`).join("")
+      : '<tr><td colspan="6" class="vazio">Nenhuma série ainda</td></tr>';
+  }
+
+  function modoCriar() {
+    editando = null;
+    const exercicio = form.elements.exercise_id.value;
+    form.reset();
+    // Mantém o exercício escolhido: na prática se lançam várias séries
+    // seguidas do mesmo exercício, e reescolher toda vez irrita.
+    form.elements.exercise_id.value = exercicio;
+    document.getElementById("titulo-serie").textContent = "Nova série";
+    document.getElementById("cancelar-serie").hidden = true;
+  }
+
+  async function carregar() {
+    const [rt, re] = await Promise.all([T.api("/workouts/" + id), T.api("/exercises")]);
+    if (rt.status === 404) { document.getElementById("cabecalho").textContent = "Treino não encontrado."; return; }
+    const exercicios = re.ok ? await re.json() : [];
+    const select = form.elements.exercise_id;
+    const atual = select.value;
+    select.innerHTML = exercicios.length
+      ? exercicios.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join("")
+      : '<option value="">Cadastre um exercício primeiro</option>';
+    if (atual) select.value = atual;
+    if (rt.ok) desenhar(await rt.json());
+  }
+
+  async function patchTreino(corpo) {
+    msgTreino.textContent = "";
+    const r = await T.api("/workouts/" + id, { method: "PATCH", body: JSON.stringify(corpo) });
+    if (!r.ok) { msgTreino.textContent = await T.erro(r); return; }
+    desenhar(await r.json());
+  }
+
+  document.getElementById("salvar-notas").addEventListener("click", () =>
+    patchTreino({ notas: document.getElementById("notas").value }));
+  document.getElementById("finalizar").addEventListener("click", () =>
+    patchTreino({ finalizado_em: new Date().toISOString() }));
+  document.getElementById("excluir-treino").addEventListener("click", async () => {
+    if (!confirm("Excluir o treino inteiro, com todas as séries?")) return;
+    const r = await T.api("/workouts/" + id, { method: "DELETE" });
+    if (!r.ok) { msgTreino.textContent = await T.erro(r); return; }
+    location.href = "/treinos";
+  });
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    msgSerie.textContent = "";
+    const d = Object.fromEntries(new FormData(form));
+    const corpo = {
+      exercise_id: d.exercise_id,
+      peso_kg: Number(d.peso_kg),
+      reps: Number(d.reps),
+      rpe: d.rpe ? Number(d.rpe) : null,
+      descanso_s: d.descanso_s ? Number(d.descanso_s) : null,
+      aquecimento: form.elements.aquecimento.checked,
+    };
+    const botao = form.querySelector("button[type=submit]");
+    botao.disabled = true;
+    const r = await T.api(editando ? "/sets/" + editando : `/workouts/${id}/sets`, {
+      method: editando ? "PATCH" : "POST",
+      body: JSON.stringify(corpo),
+    });
+    botao.disabled = false;
+    if (!r.ok) { msgSerie.textContent = await T.erro(r); return; }
+    desenhar(await r.json());
+    modoCriar();
+    form.elements.peso_kg.focus();
+  });
+
+  document.getElementById("cancelar-serie").addEventListener("click", modoCriar);
+
+  document.getElementById("corpo-series").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.editar) {
+      const s = series.find((x) => x.id === b.dataset.editar);
+      editando = s.id;
+      form.elements.exercise_id.value = s.exercise_id;
+      form.elements.peso_kg.value = s.peso_kg;
+      form.elements.reps.value = s.reps;
+      form.elements.rpe.value = s.rpe ?? "";
+      form.elements.descanso_s.value = s.descanso_s ?? "";
+      form.elements.aquecimento.checked = s.aquecimento;
+      document.getElementById("titulo-serie").textContent = "Editando série " + s.numero;
+      document.getElementById("cancelar-serie").hidden = false;
+      form.scrollIntoView({ behavior: "smooth" });
+    } else if (b.dataset.excluir) {
+      if (!confirm("Excluir esta série?")) return;
+      const r = await T.api("/sets/" + b.dataset.excluir, { method: "DELETE" });
+      if (!r.ok) { alert(await T.erro(r)); return; }
+      carregar();
+    }
+  });
+
+  carregar();
+})();
+</script>
+{% endblock %}

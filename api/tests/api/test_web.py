@@ -8,6 +8,7 @@ fáceis de perder numa refatoração de template, e nenhum deles aparece
 como erro — a página só fica parecendo travada.
 """
 
+import uuid
 from typing import Any
 
 import pytest
@@ -58,3 +59,20 @@ def test_prefixo_v1_esta_centralizado(client: Any) -> None:
     prefixo e recebiam 404 em silêncio."""
     html = client.get("/").text
     assert '"/v1" + caminho' in html
+
+
+def test_pagina_de_um_treino_abre(client: Any) -> None:
+    """A página é só o esqueleto; quem decide se o treino é do usuário é a API."""
+    r = client.get(f"/treinos/{uuid.uuid4()}")
+    assert r.status_code == 200
+    assert "form-serie" in r.text
+
+
+def test_pagina_de_treino_com_id_invalido_e_recusada(client: Any) -> None:
+    assert client.get("/treinos/nao-e-uuid").status_code == 422
+
+
+def test_texto_do_usuario_e_escapado_antes_do_innerhtml(client: Any) -> None:
+    """Nome de exercício é texto livre. Sem escapar, vira execução de código
+    na página que guarda o token de acesso."""
+    assert "esc: (v)" in client.get("/exercicios").text

@@ -95,6 +95,24 @@ window.Treino = {
   // Toda chamada à API JSON passa por aqui para carregar o Authorization.
   // Todo endpoint JSON vive sob /v1. O prefixo entra aqui, num lugar só,
   // em vez de ser repetido em cada página.
+  // Todo texto digitado pelo usuário passa por aqui antes de ir para o
+  // innerHTML. Sem isso, um exercício chamado <img onerror=...> executaria
+  // código na página — e o token de acesso está no localStorage dela.
+  esc: (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
+
+  // Mensagem legível de uma resposta de erro. A API responde em
+  // problem+json, cujo `detail` já foi escrito para ser mostrado ao usuário
+  // (é assim que a conta demo explica por que não pode salvar).
+  erro: async (r) => {
+    try {
+      const j = await r.json();
+      if (typeof j.detail === "string") return j.detail;
+      if (Array.isArray(j.detail)) return "Confira os campos: " + j.detail.map((d) => d.loc.at(-1)).join(", ");
+    } catch {}
+    return "Não foi possível salvar agora.";
+  },
+
   api: async (caminho, opcoes = {}) => {
     if (!caminho.startsWith("/v1")) caminho = "/v1" + caminho;
     const cabecalhos = Object.assign({ "Content-Type": "application/json" }, opcoes.headers || {});

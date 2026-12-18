@@ -6,32 +6,129 @@
   execução) e, opcionalmente, um link de vídeo — o botão "Vídeo" só funciona
   com internet, por isso ele some quando o navegador está offline.
 </p>
+
+<form id="form-exercicio" class="cartao formulario">
+  <h2 id="titulo-form">Novo exercício</h2>
+  <label>Nome <input name="nome" required maxlength="120"></label>
+  <div class="linha">
+    <label>Grupo muscular <input name="grupo_muscular" maxlength="40" placeholder="peito"></label>
+    <label>Equipamento <input name="equipamento" maxlength="40" placeholder="barra"></label>
+  </div>
+  <div class="linha">
+    <label>GIF (arquivo) <input name="gif_asset" maxlength="120" placeholder="supino.gif"></label>
+    <label>Link do vídeo <input name="video_url" type="url" maxlength="300"></label>
+  </div>
+  <label>Pontos de execução <textarea name="instrucoes" rows="3"></textarea></label>
+  <div class="acoes">
+    <button type="submit">Salvar</button>
+    <button type="button" id="cancelar" class="btn-texto" hidden>Cancelar edição</button>
+  </div>
+  <p id="msg-form" class="erro" role="alert"></p>
+</form>
+
 <div id="lista-exercicios" class="grade"><p class="vazio">Carregando...</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(async () => {
+(() => {
+  const T = window.Treino, esc = T.esc;
+  const form = document.getElementById("form-exercicio");
+  const msg = document.getElementById("msg-form");
   const alvo = document.getElementById("lista-exercicios");
-  try {
-    const r = await window.Treino.api("/exercises");
-    if (!r.ok) throw new Error();
-    const itens = await r.json();
-    alvo.innerHTML = itens.length
-      ? itens.map((e) => `
-        <article class="cartao">
-          <h2>${e.nome}</h2>
-          <p class="nota">${e.grupo_muscular || ""} ${e.equipamento ? "· " + e.equipamento : ""}</p>
-          ${e.gif_asset ? `<img class="gif" src="/static/gifs/${e.gif_asset}" alt="Execução de ${e.nome}" loading="lazy">` : ""}
-          ${e.video_url && navigator.onLine
-              ? `<a class="btn-video" href="${e.video_url}" target="_blank" rel="noopener">Vídeo</a>`
-              : `<span class="btn-video desativado" title="Disponível apenas com internet">Vídeo</span>`}
-          <p>${e.instrucoes || ""}</p>
-        </article>`).join("")
-      : '<p class="vazio">Nenhum exercício cadastrado</p>';
-  } catch {
-    alvo.innerHTML = '<p class="vazio">Não foi possível carregar agora.</p>';
+  const cancelar = document.getElementById("cancelar");
+  // Id do exercício em edição. Nulo = o formulário está criando um novo.
+  let editando = null;
+  let itens = [];
+
+  function modoCriar() {
+    editando = null;
+    form.reset();
+    document.getElementById("titulo-form").textContent = "Novo exercício";
+    cancelar.hidden = true;
   }
+
+  async function carregar() {
+    try {
+      const r = await T.api("/exercises");
+      if (!r.ok) throw new Error();
+      itens = await r.json();
+      alvo.innerHTML = itens.length
+        ? itens.map((e) => `
+          <article class="cartao">
+            <h2>${esc(e.nome)}</h2>
+            <p class="nota">${esc(e.grupo_muscular)} ${e.equipamento ? "· " + esc(e.equipamento) : ""}</p>
+            ${e.gif_asset ? `<img class="gif" src="/static/gifs/${encodeURIComponent(e.gif_asset)}" alt="Execução de ${esc(e.nome)}" loading="lazy">` : ""}
+            ${e.video_url && navigator.onLine
+                ? `<a class="btn-video" href="${esc(e.video_url)}" target="_blank" rel="noopener">Vídeo</a>`
+                : `<span class="btn-video desativado" title="Disponível apenas com internet">Vídeo</span>`}
+            <p>${esc(e.instrucoes)}</p>
+            <div class="acoes">
+              <button class="btn-texto" data-editar="${e.id}">Editar</button>
+              <button class="btn-texto" data-arquivar="${e.id}">Arquivar</button>
+              <button class="btn-texto perigo" data-excluir="${e.id}">Excluir</button>
+            </div>
+          </article>`).join("")
+        : '<p class="vazio">Nenhum exercício cadastrado. Comece pelo formulário acima.</p>';
+    } catch {
+      alvo.innerHTML = '<p class="vazio">Não foi possível carregar agora.</p>';
+    }
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    msg.textContent = "";
+    const corpo = Object.fromEntries(new FormData(form));
+    // Campo vazio vira null, senão o link de vídeo "" seria gravado como URL.
+    if (!corpo.video_url) corpo.video_url = null;
+    const botao = form.querySelector("button[type=submit]");
+    botao.disabled = true;
+    const r = await T.api(editando ? `/exercises/${editando}` : "/exercises", {
+      method: editando ? "PATCH" : "POST",
+      body: JSON.stringify(corpo),
+    });
+    botao.disabled = false;
+    if (!r.ok) { msg.textContent = await T.erro(r); return; }
+    modoCriar();
+    carregar();
+  });
+
+  cancelar.addEventListener("click", modoCriar);
+
+  // Um ouvinte só na lista, em vez de um por botão: a lista é redesenhada
+  // a cada salvamento e os ouvintes por botão se perderiam.
+  alvo.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+
+    if (b.dataset.editar) {
+      const e = itens.find((x) => x.id === b.dataset.editar);
+      editando = e.id;
+      for (const campo of ["nome", "grupo_muscular", "equipamento", "gif_asset", "video_url", "instrucoes"]) {
+        form.elements[campo].value = e[campo] ?? "";
+      }
+      document.getElementById("titulo-form").textContent = "Editando: " + e.nome;
+      cancelar.hidden = false;
+      form.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    let r;
+    if (b.dataset.arquivar) {
+      r = await T.api(`/exercises/${b.dataset.arquivar}`, {
+        method: "PATCH", body: JSON.stringify({ arquivado: true }),
+      });
+    } else if (b.dataset.excluir) {
+      if (!confirm("Excluir este exercício? Só é possível se ele nunca foi usado.")) return;
+      r = await T.api(`/exercises/${b.dataset.excluir}`, { method: "DELETE" });
+    } else {
+      return;
+    }
+    if (!r.ok) { alert(await T.erro(r)); return; }
+    carregar();
+  });
+
+  carregar();
 })();
 </script>
 {% endblock %}

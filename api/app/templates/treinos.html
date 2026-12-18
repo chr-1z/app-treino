@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block conteudo %}
+<div class="acoes">
+  <button id="novo-treino">Novo treino</button>
+  <span id="msg" class="erro" role="alert"></span>
+</div>
 <p class="nota">
-  Histórico de sessões. Registrar treino é tarefa do app Android — ele
-  funciona offline na academia; aqui a web serve para revisar e corrigir.
+  O app Android é o lugar de registrar na academia — ele funciona offline.
+  Aqui dá para lançar um treino esquecido, revisar e corrigir.
 </p>
 <table class="tabela">
   <thead><tr><th>Data</th><th>Duração</th><th>Séries</th><th>Volume (kg)</th><th></th></tr></thead>
@@ -13,15 +17,26 @@
 {% block scripts %}
 <script>
 (async () => {
+  const T = window.Treino;
   const corpo = document.getElementById("corpo-treinos");
+  const fmt = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+  document.getElementById("novo-treino").addEventListener("click", async (ev) => {
+    ev.target.disabled = true;
+    const r = await T.api("/workouts", { method: "POST", body: "{}" });
+    ev.target.disabled = false;
+    if (!r.ok) { document.getElementById("msg").textContent = await T.erro(r); return; }
+    location.href = "/treinos/" + (await r.json()).id;
+  });
+
   try {
-    const r = await window.Treino.api("/workouts?limit=50");
+    const r = await T.api("/workouts?limit=50");
     if (!r.ok) throw new Error();
     const itens = await r.json();
     corpo.innerHTML = itens.length
-      ? itens.map((t) => `<tr><td>${t.data}</td><td>${t.duracao_min ?? "—"} min</td>
+      ? itens.map((t) => `<tr><td>${fmt(t.data)}</td><td>${t.duracao_min ?? "—"} min</td>
           <td>${t.series}</td><td>${t.volume_kg}</td>
-          <td><a href="/treinos#${t.id}">abrir</a></td></tr>`).join("")
+          <td><a href="/treinos/${t.id}">abrir</a></td></tr>`).join("")
       : '<tr><td colspan="5" class="vazio">Nenhum treino registrado</td></tr>';
   } catch {
     corpo.innerHTML = '<tr><td colspan="5" class="vazio">Não foi possível carregar agora.</td></tr>';
