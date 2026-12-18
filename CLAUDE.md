@@ -148,6 +148,13 @@ nativo. Quem define isso é o plugin `expo-build-properties`.
 `expo-status-bar` entrou como `^58` num projeto SDK 52 e passou por `tsc` e
 por `jest` sem reclamar; só o build nativo acusou.
 
+**Kotlin 1.9.24 x Compose Compiler 1.5.15.** O `expo-modules-core` usa o
+Compose Compiler 1.5.15, que exige Kotlin 1.9.25; o plugin do React Native
+traz 1.9.24. O `ext.kotlinVersion` do `build.gradle` sozinho não resolve: sem
+versão no `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')`, quem vence
+é a do React Native. Quem conserta é `kotlinVersion` no
+`expo-build-properties` — ele reescreve justamente essa linha.
+
 **Expo Dev Build, não Expo Go.** O Health Connect exige código nativo. Migrar
 depois custa caro.
 
