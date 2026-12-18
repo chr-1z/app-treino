@@ -155,6 +155,17 @@ versão no `classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')`, quem vence
 é a do React Native. Quem conserta é `kotlinVersion` no
 `expo-build-properties` — ele reescreve justamente essa linha.
 
+**Dependência transitiva do `expo-router` resolve para versão errada.** O
+`react-native-screens` não estava declarado no `package.json` e entrava de
+carona, resolvendo para a 4.31 — nova demais para o React Native 0.76. O
+bundle morre em `Unknown prop type for "onAppear"`. O `expo-router@4.0.22`
+também usa `query-string` sem declarar. Os dois estão declarados agora.
+
+**Verifique o bundle, não só o `tsc`.** Nada disso aparece em `tsc` nem em
+`jest`: são erros de resolução e de versão nativa, que só o Metro acusa.
+`npx expo export --platform android` empacota o app inteiro em segundos e
+pega tudo de uma vez — rode antes de empacotar um APK.
+
 **Expo Dev Build, não Expo Go.** O Health Connect exige código nativo. Migrar
 depois custa caro.
 
