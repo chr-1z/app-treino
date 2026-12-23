@@ -13,6 +13,8 @@ export interface SerieRegistrada {
   weight_kg: number;
   reps: number;
   rpe: number | null;
+  /** Repetições que ainda dariam antes da falha. Null nas séries antigas. */
+  rir: number | null;
   is_warmup: number;
   performed_at: string;
 }

@@ -69,6 +69,23 @@ def pagina_exercicios(request: Request) -> HTMLResponse:
     return _render(request, "exercicios.html", "Exercícios")
 
 
+@router.get("/plano", response_class=HTMLResponse)
+def pagina_plano(request: Request) -> HTMLResponse:
+    """A divisão de 7 dias de referência, com a conferência de volume."""
+    return _render(request, "plano.html", "Plano")
+
+
+@router.get("/volume", response_class=HTMLResponse)
+def pagina_volume(request: Request) -> HTMLResponse:
+    """Séries por grupo muscular na semana, direto e indireto.
+
+    Existe para tornar visível o modo de falha específico de treinar todo
+    dia: o braço acumula volume vindo das puxadas e das pressões, e sem esta
+    conta o excesso só aparece quando o progresso para em tudo de uma vez.
+    """
+    return _render(request, "volume.html", "Volume")
+
+
 @router.get("/peso", response_class=HTMLResponse)
 def pagina_peso(request: Request) -> HTMLResponse:
     """Registro e histórico de peso corporal.

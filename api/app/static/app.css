@@ -209,3 +209,61 @@ button, .btn, .btn-video, .btn-texto {
   .filtros { gap: .6rem; }
   .filtros select, .filtros input, .filtros .btn { width: 100%; min-width: 0; max-width: none; }
 }
+
+/* ------------------------------------------------------------------
+   Volume por grupo muscular.
+
+   A barra é empilhada de propósito: direto e indireto no mesmo traço,
+   porque a pergunta é quanto o músculo recebeu NO TOTAL. Dois gráficos
+   separados obrigariam a somar de cabeça, que é justamente o erro que
+   esta tela existe para evitar.
+   ------------------------------------------------------------------ */
+.grupo { padding: .9rem 0; border-bottom: 1px solid var(--borda); }
+.grupo:last-child { border-bottom: 0; }
+.grupo-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; }
+.grupo-topo strong { text-transform: capitalize; }
+
+.barra-fundo {
+  position: relative; height: 18px; margin: .45rem 0 .35rem;
+  background: var(--cartao); border-radius: 4px; overflow: hidden;
+}
+/* A faixa-alvo fica ATRÁS das barras: é referência, não dado. */
+.faixa-alvo {
+  position: absolute; top: 0; bottom: 0;
+  background: rgba(255,255,255,.07);
+  border-left: 1px dashed var(--suave); border-right: 1px dashed var(--suave);
+}
+.barra-direta, .barra-indireta { position: absolute; top: 0; bottom: 0; }
+.barra-direta { left: 0; background: var(--destaque); }
+/* Indireto em tom mais fraco: é contribuição estimada, não medida. */
+.barra-indireta { background: var(--destaque); opacity: .38; }
+
+.grupo-rodape {
+  display: flex; justify-content: space-between; gap: .8rem;
+  font-size: .85rem; color: var(--suave); font-variant-numeric: tabular-nums;
+}
+.situacao { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+.situacao.dentro_do_alvo { color: var(--destaque); }
+.situacao.abaixo_do_alvo, .situacao.abaixo_da_dose_minima { color: var(--suave); }
+.situacao.acima_do_alvo, .situacao.acima_do_teto { color: #e0a33a; }
+
+/* Plano de referência. */
+.linha-conf {
+  display: grid; grid-template-columns: 1fr auto auto auto; gap: .9rem;
+  align-items: baseline; padding: .4rem 0;
+  border-bottom: 1px solid var(--borda); font-size: .9rem;
+}
+.linha-conf:last-child { border-bottom: 0; }
+.conf-grupo { text-transform: capitalize; }
+.conf-num, .conf-alvo { font-variant-numeric: tabular-nums; color: var(--suave); }
+.dia { margin: 1.5rem 0; }
+.dia-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.dia-topo h3 { margin: 0 0 .4rem; font-size: 1rem; }
+
+@media (max-width: 640px) {
+  /* Quatro colunas não cabem: vira duas linhas por grupo. */
+  .linha-conf { grid-template-columns: 1fr auto; row-gap: .15rem; }
+  .linha-conf .conf-alvo, .linha-conf .situacao { grid-column: span 1; }
+}
+/* A conferência termina colada no título seguinte sem isto. */
+.linha-conf + h2, #conferencia + h2 { margin-top: 2rem; }

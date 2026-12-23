@@ -124,6 +124,7 @@ export default function TelaTreino() {
   const [peso, setPeso] = useState(20);
   const [reps, setReps] = useState(8);
   const [rpe, setRpe] = useState<number | null>(null);
+  const [rir, setRir] = useState<number | null>(null);
   const [aquecimento, setAquecimento] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [recordeNovo, setRecordeNovo] = useState(false);
@@ -185,6 +186,7 @@ export default function TelaTreino() {
         weight_kg: peso,
         reps,
         rpe,
+        rir,
         is_warmup: aquecimento,
       });
       // O PR é confirmado pelo servidor depois; aqui a comparação é local para
@@ -198,6 +200,7 @@ export default function TelaTreino() {
             weight_kg: peso,
             reps,
             rpe,
+            rir,
             is_warmup: aquecimento ? 1 : 0,
             performed_at: new Date().toISOString(),
           },
@@ -282,6 +285,44 @@ export default function TelaTreino() {
           </View>
 
           <View style={e.secao}>
+            {/* RIR antes do RPE de propósito: é a pergunta que a pessoa
+                consegue responder logo depois da série ("quantas ainda
+                dariam?"), enquanto RPE exige converter numa escala. E é a
+                proximidade da falha que governa o estímulo. */}
+            <Rotulo>Repetições na reserva</Rotulo>
+            <View style={e.rpeLinha}>
+              {[0, 1, 2, 3, 4].map((n) => (
+                <Pressable
+                  key={`rir-${n}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: rir === n }}
+                  accessibilityLabel={
+                    n === 0 ? 'Falha, nenhuma repetição na reserva' : `${n} na reserva`
+                  }
+                  onPress={() => setRir(rir === n ? null : n)}
+                  style={({ pressed }) => [
+                    e.rpe,
+                    rir === n && { backgroundColor: cores.acento, borderColor: cores.acento },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      tipo.corpo,
+                      rir === n && { color: cores.acentoTexto, fontWeight: '700' },
+                    ]}
+                  >
+                    {n === 0 ? 'falha' : n}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[tipo.fraco, { marginTop: espaco.xs }]}>
+              Quantas repetições ainda dariam. Fica guardado por série.
+            </Text>
+          </View>
+
+          <View style={e.secao}>
             <Rotulo>RPE (opcional)</Rotulo>
             <View style={e.rpeLinha}>
               {[6, 7, 8, 9, 10].map((n) => (
@@ -355,6 +396,9 @@ export default function TelaTreino() {
                 {s.weight_kg} <Text style={tipo.fraco}>kg ×</Text> {s.reps}
               </Text>
               {s.is_warmup === 1 ? <Text style={e.etiqueta}>aquec.</Text> : null}
+              {s.rir !== null ? (
+                <Text style={tipo.fraco}>{s.rir === 0 ? 'falha' : `RIR ${s.rir}`}</Text>
+              ) : null}
               {s.rpe ? <Text style={tipo.fraco}>RPE {s.rpe}</Text> : null}
               <Text style={[tipo.fraco, { marginLeft: espaco.sm }]}>
                 ~{estimar1RM(s.weight_kg, s.reps)}

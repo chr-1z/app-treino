@@ -46,3 +46,6 @@ node_modules/
 mobile/android/
 mobile/ios/
 *.tsbuildinfo
+
+# Relatorios pessoais de saude: nunca neste repositorio publico.
+docs/pesquisa/*.pdf

@@ -18,6 +18,8 @@ export interface Exercicio {
   id: string;
   name: string;
   muscle_group: string;
+  /** "biceps:0.5;antebraco:0.5" — alimenta o volume efetivo por grupo. */
+  secondary_muscles: string;
   equipment: string;
   instructions: string;
   gif_asset: string;
@@ -58,7 +60,7 @@ function camposNovos(): { created_at: string; updated_at: string; sync_version: 
 export async function listarExercicios(db: SQLiteDatabase): Promise<Exercicio[]> {
   return db.getAllAsync<Exercicio>(
     `SELECT id, name, muscle_group, equipment, instructions, gif_asset,
-            video_url, is_archived
+            video_url, is_archived, secondary_muscles
        FROM exercise
       WHERE deleted_at IS NULL AND is_archived = 0
       ORDER BY muscle_group, name`,
@@ -71,7 +73,7 @@ export async function buscarExercicio(
 ): Promise<Exercicio | null> {
   return db.getFirstAsync<Exercicio>(
     `SELECT id, name, muscle_group, equipment, instructions, gif_asset,
-            video_url, is_archived
+            video_url, is_archived, secondary_muscles
        FROM exercise WHERE id = ? AND deleted_at IS NULL`,
     id,
   );
@@ -80,7 +82,7 @@ export async function buscarExercicio(
 export async function criarExercicio(
   db: SQLiteDatabase,
   dados: Pick<Exercicio, 'name' | 'muscle_group' | 'equipment'> &
-    Partial<Pick<Exercicio, 'instructions' | 'gif_asset' | 'video_url'>>,
+    Partial<Pick<Exercicio, 'instructions' | 'gif_asset' | 'video_url' | 'secondary_muscles'>>,
 ): Promise<string> {
   const id = Crypto.randomUUID();
   const base = camposNovos();
@@ -93,15 +95,16 @@ export async function criarExercicio(
     gif_asset: dados.gif_asset ?? '',
     video_url: dados.video_url ?? null,
     is_archived: 0,
+    secondary_muscles: dados.secondary_muscles ?? '',
     ...base,
   };
 
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO exercise (id, name, muscle_group, equipment, instructions,
-                             gif_asset, video_url, is_archived,
+                             gif_asset, video_url, is_archived, secondary_muscles,
                              created_at, updated_at, sync_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       linha.id,
       linha.name,
       linha.muscle_group,
@@ -109,6 +112,7 @@ export async function criarExercicio(
       linha.instructions,
       linha.gif_asset,
       linha.video_url,
+      linha.secondary_muscles,
       linha.created_at,
       linha.updated_at,
       linha.sync_version,
@@ -203,7 +207,8 @@ export async function seriesDoTreino(
   sessionId: string,
 ): Promise<SerieRegistrada[]> {
   return db.getAllAsync<SerieRegistrada>(
-    `SELECT id, exercise_id, set_number, weight_kg, reps, rpe, is_warmup, performed_at
+    `SELECT id, exercise_id, set_number, weight_kg, reps, rpe, rir,
+            is_warmup, performed_at
        FROM set_log
       WHERE session_id = ? AND deleted_at IS NULL
       ORDER BY performed_at ASC`,
@@ -220,6 +225,8 @@ export async function registrarSerie(
     weight_kg: number;
     reps: number;
     rpe: number | null;
+    /** Repetições que ainda dariam antes da falha. */
+    rir: number | null;
     is_warmup: boolean;
   },
 ): Promise<string> {
@@ -233,6 +240,9 @@ export async function registrarSerie(
     weight_kg: dados.weight_kg,
     reps: dados.reps,
     rpe: dados.rpe,
+    rir: dados.rir,
+    rom_tipo: 'completa',
+    parciais_extra: 0,
     rest_seconds: null,
     is_warmup: dados.is_warmup ? 1 : 0,
     performed_at: base.created_at,
@@ -242,8 +252,9 @@ export async function registrarSerie(
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO set_log (id, session_id, exercise_id, set_number, weight_kg, reps,
-                            rpe, is_warmup, performed_at, created_at, updated_at, sync_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            rpe, rir, is_warmup, performed_at,
+                            created_at, updated_at, sync_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       linha.id,
       linha.session_id,
       linha.exercise_id,
@@ -251,6 +262,7 @@ export async function registrarSerie(
       linha.weight_kg,
       linha.reps,
       linha.rpe,
+      linha.rir,
       linha.is_warmup,
       linha.performed_at,
       linha.created_at,

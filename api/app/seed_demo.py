@@ -23,6 +23,7 @@ from decimal import Decimal
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.domain.volume import sugerir_secundarios
 from app.models import (
     BodyWeight,
     Exercise,
@@ -176,6 +177,10 @@ def seed_demo(db: Session) -> UserAccount:
             instructions=f"Execução de {nome.lower()}: controle a descida e evite travar a lombar.",
             gif_asset=gif,
             video_url=video,
+            # Secundários vêm do nome. Sem isto a tela de volume mostraria
+            # bíceps e tríceps zerados na demo, que é exatamente o erro que
+            # ela existe para evidenciar.
+            secondary_muscles=sugerir_secundarios(nome),
         )
         db.add(ex)
         exercicios[nome] = ex
