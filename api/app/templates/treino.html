@@ -56,11 +56,22 @@
     document.getElementById("notas").value = t.notas;
     document.getElementById("finalizar").hidden = !!t.finalizado_em;
     document.getElementById("corpo-series").innerHTML = series.length
+      // `data-rotulo` é o que torna a linha legível no celular, onde ela
+      // vira bloco e o cabeçalho some: sem ele, "9" e "7.8" ficam lado a
+      // lado sem dizer qual é repetição e qual é RPE — e 7.8 passa bem por
+      // um peso. Esta é a tela conferida logo depois do treino, no celular.
+      //
+      // Número também passa por esc(): a regra do projeto é "nada da API
+      // entra no innerHTML cru", e é ela que sobrevive a estes campos
+      // virarem texto livre amanhã.
       ? series.map((s) => `<tr${s.aquecimento ? ' class="nota"' : ""}>
-          <td>${s.numero}</td><td>${esc(s.exercicio)}${s.aquecimento ? " (aq.)" : ""}</td>
-          <td>${s.peso_kg} kg</td><td>${s.reps}</td><td>${s.rpe ?? "—"}</td>
-          <td><button class="btn-texto" data-editar="${s.id}">editar</button>
-              <button class="btn-texto perigo" data-excluir="${s.id}">excluir</button></td></tr>`).join("")
+          <td>${esc(s.numero)}</td>
+          <td data-rotulo="Exercício">${esc(s.exercicio)}${s.aquecimento ? " (aq.)" : ""}</td>
+          <td data-rotulo="Peso">${esc(s.peso_kg)} kg</td>
+          <td data-rotulo="Reps">${esc(s.reps)}</td>
+          <td data-rotulo="RPE">${esc(s.rpe ?? "—")}</td>
+          <td><button class="btn-texto" data-editar="${esc(s.id)}">editar</button>
+              <button class="btn-texto perigo" data-excluir="${esc(s.id)}">excluir</button></td></tr>`).join("")
       : '<tr><td colspan="6" class="vazio">Nenhuma série ainda</td></tr>';
   }
 

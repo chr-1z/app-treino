@@ -285,6 +285,11 @@ SECUNDARIOS_SUGERIDOS: dict[str, str] = {
     # Inflava o indireto dos dois grupos no plano inteiro, sem erro nenhum.
     # Punho isolado não tem secundário: é por isso que vem primeiro e vazio.
     "punho": "",
+    # Mesma armadilha, segunda vítima: "Panturrilha no leg press" casava com
+    # "leg press" e ganhava glúteo. Panturrilha é tornozelo; o quadril nem
+    # se move. Inflava o glúteo em 1,5 série/semana e o encostava no teto da
+    # faixa (14 de 10–14) — a tela dizia "no limite" quando era o meio.
+    "panturrilha": "",
     # Puxadas carregam o bíceps e a pegada.
     "puxada": "biceps:0.5;antebraco:0.5",
     "pulldown": "biceps:0.5;antebraco:0.5",

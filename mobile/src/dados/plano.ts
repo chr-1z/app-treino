@@ -83,7 +83,9 @@ export async function planoEmCache(db: SQLiteDatabase): Promise<Plano | null> {
   );
   if (!linha?.value) return null;
   try {
-    return JSON.parse(linha.value) as Plano;
+    const guardado: unknown = JSON.parse(linha.value);
+    // Cache gravado por uma versão anterior do app pode ter outra forma.
+    return planoUtilizavel(guardado) ? guardado : null;
   } catch {
     // Cache corrompido não pode derrubar a tela: vale o mesmo que não ter
     // cache nenhum.
@@ -125,12 +127,40 @@ export async function buscarPlano(db: SQLiteDatabase): Promise<Plano | null> {
   }
 }
 
+/**
+ * O JSON tem os campos que a tela usa?
+ *
+ * `as Plano` é um CAST: não valida nada. Se a API renomear `alternativas`,
+ * o `tsc` fica quieto, o `jest` fica quieto, e o app estoura no aparelho em
+ * `exercicio.alternativas.length`. Se renomear `motivo`, nem estoura — o
+ * motivo some das 101 alternativas em silêncio. Essa divergência entre
+ * camadas, sem erro nenhum, é a armadilha nº 1 deste projeto, e o lado da
+ * API já tem teste travando o contrato. Este é o par do lado do app.
+ */
+export function planoUtilizavel(plano: unknown): plano is Plano {
+  const p = plano as Plano | null;
+  if (!p?.dias?.length) return false;
+  const exercicio = p.dias[0]?.exercicios?.[0];
+  if (!exercicio) return false;
+  if (typeof exercicio.slug !== 'string' || !exercicio.slug) return false;
+  if (typeof exercicio.exercicio !== 'string') return false;
+  if (!Array.isArray(exercicio.alternativas)) return false;
+  // `alternativas` pode ser legitimamente vazio num slot, então só o
+  // primeiro item encontrado em qualquer slot é verificável.
+  const alternativa = p.dias
+    .flatMap((d) => d.exercicios ?? [])
+    .flatMap((e) => e.alternativas ?? [])[0];
+  if (alternativa && typeof alternativa.nome !== 'string') return false;
+  if (alternativa && typeof alternativa.motivo !== 'string') return false;
+  return true;
+}
+
 async function guardarSeValido(db: SQLiteDatabase, resposta: Response): Promise<Plano | null> {
   if (!resposta.ok) return null;
-  const plano = (await resposta.json()) as Plano;
-  // Resposta sem dias é resposta inútil, e sobrescrever um cache bom com ela
-  // deixaria a tela pior do que estava.
-  if (!plano?.dias?.length) return null;
+  const plano: unknown = await resposta.json();
+  // Resposta que a tela não consegue usar não substitui um cache bom: ficar
+  // com o plano de ontem é melhor que ficar com uma tela quebrada.
+  if (!planoUtilizavel(plano)) return null;
   await guardar(db, plano);
   return plano;
 }

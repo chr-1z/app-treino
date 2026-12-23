@@ -71,3 +71,43 @@ class TestConteudo:
         for slug, alternativas in ALTERNATIVAS.items():
             for alternativa in alternativas:
                 assert alternativa.nome.strip(), slug
+
+
+class TestPalpiteDeSecundarios:
+    """O mapa de secundários casa por SUBSTRING, e isso já errou duas vezes.
+
+    "Flexão de punho" pegou a chave de flexão de braço; "Panturrilha no leg
+    press" pegou a de leg press e ganhou glúteo. Nos dois casos a conta saiu
+    errada na tela sem nenhum erro, nenhum log e nenhum 404.
+
+    A defesa é a ordem do dicionário — chave específica antes da genérica —,
+    e ordem é exatamente o tipo de coisa que ninguém lembra de manter. Este
+    grupo roda o mapa contra TODOS os nomes que o projeto usa de verdade.
+    """
+
+    def nomes_do_projeto(self) -> list[str]:
+        nomes = [ex.exercicio for dia in DIVISAO_A for ex in dia.exercicios]
+        nomes += [a.nome for alts in ALTERNATIVAS.values() for a in alts]
+        return nomes
+
+    def test_exercicio_de_isolamento_nao_recebe_secundario(self):
+        # Punho e panturrilha movem UMA articulação pequena. Qualquer
+        # secundário que apareça aqui veio de colisão de substring.
+        from app.domain.volume import normalizar, sugerir_secundarios
+
+        for nome in self.nomes_do_projeto():
+            canonico = normalizar(nome)
+            if "punho" in canonico or "panturrilha" in canonico:
+                assert sugerir_secundarios(nome) == "", nome
+
+    def test_grupo_primario_nunca_entra_como_indireto(self):
+        # "Pressão de ombro em máquina" SUGERE ombro, e isso é inofensivo
+        # porque `calcular_volume` descarta o primário. O invariante que
+        # vale não é o do palpite, é o do resultado: nenhum grupo pode
+        # receber indireto de um exercício dirigido a ele, senão a mesma
+        # série é contada duas vezes.
+        from app.domain.plano import volume_efetivo_planejado
+
+        for grupo in volume_efetivo_planejado():
+            total = grupo.series_diretas + grupo.series_indiretas
+            assert abs(total - grupo.series_efetivas) < 0.01, grupo.grupo

@@ -90,7 +90,7 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
   catálogo de exercícios, progresso (peso corporal, recordes e evolução de
   15/30/60/90 dias), **plano do dia com substitutos** e sincronização. Tudo
   grava primeiro no SQLite + outbox; o plano fica em cache e abre offline
-- 252 testes na API (95% de cobertura) e 26 no mobile; `mypy`, `ruff` e
+- 255 testes na API (95% de cobertura) e 32 no mobile; `mypy`, `ruff` e
   `tsc --noEmit` limpos. O CI agora checa as duas superfícies
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
 - Produção no ar: https://app-treino-api-xtc3.onrender.com (Render, região
@@ -260,11 +260,30 @@ acento de propósito, para "Bíceps", "biceps" e "BICEPS" caírem no mesmo
 balde. Essa chave vazava para a tela e o painel em português mostrava
 "Triceps", "Gluteo", "Antebraco". Rótulo é campo próprio (`grupo_rotulo`).
 
-**Casamento por substring no mapa de secundários exige ORDEM.** "Flexão de
-punho" casava com a chave `flexao`, que existe para flexão de BRAÇO, e um
-exercício de antebraço somava tríceps e ombro. O plano mostrava tríceps 17
-quando eram 14,5. Chave específica vem antes da genérica que a contém;
-`punho` é a primeira e devolve vazio.
+**Casamento por substring no mapa de secundários exige ORDEM.** Já errou
+duas vezes. "Flexão de punho" casava com `flexao`, que existe para flexão de
+BRAÇO: o plano mostrava tríceps 17 quando eram 14,5. "Panturrilha no leg
+press" casava com `leg press` e ganhava glúteo: 14,0 em vez de 12,5, o que
+encostava o glúteo no teto da faixa (10–14) e fazia a tela dizer "no limite"
+quando era o meio. Chave específica vem antes da genérica que a contém, e
+`punho` e `panturrilha` vêm primeiro devolvendo vazio.
+`tests/unit/test_alternativas.py::TestPalpiteDeSecundarios` roda o mapa
+contra TODOS os nomes do plano e das alternativas — ordem é exatamente o
+tipo de coisa de que ninguém lembra.
+
+**`as Plano` em TypeScript é cast, não validação.** O app lia a resposta de
+`/v1/stats/plan` com um cast: campo renomeado na API não acusa no `tsc` nem
+no `jest`, estoura no aparelho (em `alternativas.length`) ou some calado (o
+`motivo` de 101 alternativas). `planoUtilizavel()` é o par, no app, do teste
+de contrato que já existia na API.
+
+**`.tabela { display: block }` no celular esconde o cabeçalho de TODAS as
+tabelas.** Quem aplica a regra tem que acrescentar `data-rotulo` em cada
+célula de dado, em cada template que usa `.tabela` — hoje são `treinos`,
+`treino`, `peso` e `plano`. Meia aplicação deixa a página pior do que
+estava: "9" e "7.8" lado a lado, sem dizer qual é repetição e qual é RPE.
+O `<td colspan>` dos estados vazios precisa de regra própria, senão
+"Carregando..." vai para a coluna da ação.
 
 **Todo limite de rede do app tem que caber no cold start do Render.** A
 tela do plano nasceu com 8 s de limite, e o serviço leva ~1 min para

@@ -130,6 +130,10 @@ export default function PlanoTela() {
     );
   }
 
+  // O `?? dias[0]` esconde de propósito o caso de a API mudar a numeração
+  // dos dias: a tela abriria sempre no primeiro, sem erro e sem console, e
+  // o "abrir no dia de hoje" — a razão de ser desta tela — pararia em
+  // silêncio. Tela branca seria pior; o teste da API trava a numeração.
   const atual = plano.dias.find((d) => d.numero === dia) ?? plano.dias[0];
   if (!atual) return null;
 

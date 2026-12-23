@@ -3,12 +3,32 @@
    do Render, justamente no pior momento possível. */
 
 :root {
-  --fundo: #111418;
-  --cartao: #1a1f26;
-  --borda: #2a313a;
-  --texto: #e7ecf2;
-  --suave: #96a2b1;
+  /* Três degraus de superfície e nenhuma sombra. A hierarquia vem de
+     contraste de superfície e de uma linha de 1px — para destacar algo,
+     SUBA a superfície, não jogue sombra. */
+  --fundo: #0e1115;
+  --cartao: #171c22;
+  --cartao-alto: #1e242c;
+  --campo: #0a0d11;
+
+  /* Duas bordas, com funções diferentes.
+     `--borda` é divisor interno e é discreta de propósito (1,57:1).
+     `--borda-forte` dá 3,24:1 sobre o fundo e é o limite de COMPONENTE DE
+     INTERFACE — campo e botão —, onde a WCAG 1.4.11 pede 3:1. O cartão não
+     é componente de interface e segue com a borda discreta. */
+  --borda: #2f3742;
+  --borda-forte: #5a6675;
+
+  --texto: #e7ecf2;   /* 15,9:1 */
+  --suave: #96a2b1;   /*  7,3:1 */
+
+  /* Cor com função, não decoração.
+     `--destaque` é o DADO: linha de gráfico, valor de recorde, barra.
+     `--acao` preenche botão — mais escuro para o botão não virar a coisa
+     mais luminosa de uma tela cujo assunto é o número. */
   --destaque: #4ade80;
+  --acao: #2fbf6e;
+  --acao-texto: #06240f;
   --erro: #f87171;
 }
 
@@ -63,7 +83,10 @@ h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--texto); font-weight: 600; 
 
 /* ---- blocos ---- */
 .grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 1rem; }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 1rem; }
+/* Cartões irmãos se encostavam e formavam uma costura de borda dupla,
+   parecendo um elemento só partido no meio. */
+.cartao + .cartao, .cartao + section, section + .cartao { margin-top: 1rem; }
 .cartao-estreito { max-width: 360px; display: flex; flex-direction: column; gap: .4rem; }
 .numero { font-size: 1.8rem; font-weight: 700; margin: 0; }
 .lista { margin: 0; padding-left: 1.1rem; }
@@ -73,12 +96,12 @@ h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--texto); font-weight: 600; 
 /* ---- formulários ---- */
 label { font-size: .85rem; color: var(--suave); }
 input, select {
-  background: #0d1116; color: var(--texto);
-  border: 1px solid var(--borda); border-radius: 8px; padding: .6rem;
+  background: var(--campo); color: var(--texto);
+  border: 1px solid var(--borda-forte); border-radius: 6px; padding: .6rem;
   font: inherit; width: 100%;
 }
 button {
-  background: var(--destaque); color: #06240f; border: 0; border-radius: 8px;
+  background: var(--acao); color: var(--acao-texto); border: 0; border-radius: 6px;
   padding: .65rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
   margin-top: .6rem;
 }
@@ -100,7 +123,7 @@ button[disabled] { opacity: .6; cursor: progress; }
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 8px;
-  background: #0d1116;
+  background: var(--campo);
 }
 .btn-video {
   display: inline-block; margin: .5rem 0; padding: .35rem .8rem;
@@ -270,6 +293,18 @@ button, .btn, .btn-video, .btn-texto {
     font-size: .9rem; color: var(--suave);
   }
   .tabela td:first-child { font-weight: 600; }
+  /* "Carregando...", "Nenhum treino registrado" e as mensagens de erro são
+     um <td colspan> solitário: sendo :first-child E :last-child ao mesmo
+     tempo, a regra da ação acima os empurrava em negrito para a coluna
+     estreita da direita. Aparece em todo cold start, em toda tabela. */
+  .tabela td[colspan] {
+    grid-column: 1 / -1;
+    justify-self: start;
+    font-weight: 400;
+  }
+  /* O caption perdeu a largura da tabela quando ela virou bloco e quebrava
+     uma palavra por linha. */
+  .tabela caption { display: block; width: 100%; }
   /* A ação ocupa a coluna da direita em todas as linhas do bloco. */
   .tabela td:last-child { grid-column: 2; grid-row: 1 / -1; justify-self: end; }
   .tabela caption { text-align: left; }

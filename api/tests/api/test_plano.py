@@ -102,3 +102,15 @@ def test_endpoint_traz_slug_e_alternativas_em_todo_exercicio(client: Any) -> Non
             slugs.append(exercicio["slug"])
 
     assert len(slugs) == len(set(slugs)), "slug repetido faria uma escolha sobrescrever a outra"
+
+
+def test_pagina_mostra_resumo_e_esconde_o_selo_de_dentro_do_alvo(client: Any) -> None:
+    """Coluna cujo valor é sempre o mesmo não é informação.
+
+    Dez "DENTRO DO ALVO" em verde treinam o olho a pular aquela coluna — e
+    aí o aviso some justamente no dia em que um grupo sai da faixa. A página
+    resume em uma linha e marca só a exceção.
+    """
+    html = client.get("/plano").text
+    assert "resumo-conf" in html
+    assert 'g.situacao === "dentro_do_alvo" ? ""' in html

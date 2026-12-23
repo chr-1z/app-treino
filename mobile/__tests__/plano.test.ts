@@ -8,7 +8,7 @@
  * silêncio, que é o mesmo defeito disfarçado.
  */
 
-import { diaSugerido } from '../src/dados/plano';
+import { diaSugerido, planoUtilizavel } from '../src/dados/plano';
 
 describe('diaSugerido', () => {
   // 2026-12-21 é uma segunda-feira. A âncora do ciclo é o dia da semana:
@@ -45,5 +45,74 @@ describe('diaSugerido', () => {
       expect(dia).toBeGreaterThanOrEqual(1);
       expect(dia).toBeLessThanOrEqual(7);
     }
+  });
+});
+
+describe('planoUtilizavel', () => {
+  // Molde mínimo com os campos que a tela realmente lê.
+  const plano = () => ({
+    dias: [
+      {
+        numero: 1,
+        nome: 'Upper A',
+        tipo: 'pesado',
+        total_series: 4,
+        exercicios: [
+          {
+            slug: 'd1-peito-1',
+            grupo: 'peito',
+            exercicio: 'Supino inclinado com halteres',
+            series: 4,
+            rep_min: 6,
+            rep_max: 10,
+            observacao: '',
+            alternativas: [{ nome: 'Supino na máquina', motivo: 'Guiado.' }],
+          },
+        ],
+      },
+    ],
+    total_series: 4,
+    conferencia: [],
+  });
+
+  it('aceita a resposta que a API devolve hoje', () => {
+    expect(planoUtilizavel(plano())).toBe(true);
+  });
+
+  it('recusa quando "alternativas" é renomeado na API', () => {
+    // O cenário exato da armadilha: sem esta guarda o app aceitaria o JSON
+    // e só estouraria no aparelho, em `alternativas.length`.
+    const quebrado = plano() as Record<string, any>;
+    const exercicio = quebrado.dias[0].exercicios[0];
+    exercicio.substitutos = exercicio.alternativas;
+    delete exercicio.alternativas;
+    expect(planoUtilizavel(quebrado)).toBe(false);
+  });
+
+  it('recusa quando "motivo" é renomeado, que não estoura e some calado', () => {
+    const quebrado = plano() as Record<string, any>;
+    const alternativa = quebrado.dias[0].exercicios[0].alternativas[0];
+    alternativa.razao = alternativa.motivo;
+    delete alternativa.motivo;
+    expect(planoUtilizavel(quebrado)).toBe(false);
+  });
+
+  it('recusa quando o slug some, que é a âncora da escolha futura', () => {
+    const quebrado = plano() as Record<string, any>;
+    delete quebrado.dias[0].exercicios[0].slug;
+    expect(planoUtilizavel(quebrado)).toBe(false);
+  });
+
+  it('recusa resposta vazia, nula ou sem exercícios', () => {
+    expect(planoUtilizavel(null)).toBe(false);
+    expect(planoUtilizavel({})).toBe(false);
+    expect(planoUtilizavel({ dias: [] })).toBe(false);
+    expect(planoUtilizavel({ dias: [{ numero: 1, exercicios: [] }] })).toBe(false);
+  });
+
+  it('aceita um slot sem nenhuma alternativa, que é estado válido', () => {
+    const sem = plano() as Record<string, any>;
+    sem.dias[0].exercicios[0].alternativas = [];
+    expect(planoUtilizavel(sem)).toBe(true);
   });
 });

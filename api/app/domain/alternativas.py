@@ -88,14 +88,21 @@ ALTERNATIVAS: dict[str, tuple[Alternativa, ...]] = {
         _a("Afundo no Smith", "Unilateral, corrige diferença entre as pernas."),
     ),
     "d2-posterior-1": (
-        _a("Mesa flexora (deitada)", "Mesma flexão de joelho, quadril estendido."),
+        _a(
+            "Mesa flexora (deitada)",
+            "Troca para baixo: quadril estendido alonga menos os feixes biarticulares.",
+        ),
         _a("Flexora em pé unilateral", "Uma perna por vez; útil se a mesa está ocupada."),
     ),
     "d2-gluteo-1": (
+        # Só exercícios cujo primário É o glúteo. Leg press e agachamento
+        # sumô são quadríceps com glúteo SECUNDÁRIO pela classificação do
+        # próprio projeto: entrariam deslocando 3 séries de glúteo direto
+        # para o quadríceps, que já é o grupo com mais volume do plano.
         _a("Cadeira abdutora", "Pega o glúteo médio, que o agachamento quase não cobre."),
-        _a("Leg press com pés altos e afastados", "Mais quadril, menos joelho."),
-        _a("Afundo caminhando", "Passada longa desloca o trabalho para o glúteo."),
-        _a("Agachamento sumô no Smith", "Abertura maior recruta mais glúteo."),
+        _a("Elevação de quadril na máquina", "Mesmo padrão do hip thrust, guiado."),
+        _a("Coice na polia (extensão de quadril)", "Unilateral, sem carga na lombar."),
+        _a("Ponte de glúteo no solo com carga", "Sem máquina; amplitude menor."),
     ),
     "d2-panturrilha-1": (
         _a("Panturrilha no Smith", "Carga estável, fácil de progredir."),
@@ -157,20 +164,23 @@ ALTERNATIVAS: dict[str, tuple[Alternativa, ...]] = {
     ),
     # ---- Dia 5 · Lower B ----
     "d5-posterior-1": (
-        _a("Mesa flexora (deitada)", "Flexão de joelho pura, sem carga lombar."),
+        _a(
+            "Mesa flexora (deitada)",
+            "Flexão de joelho sem carga lombar; alonga menos que a sentada.",
+        ),
         _a("Levantamento terra romeno com halteres", "Mesma dobradiça, carga mais leve."),
         _a("Extensão lombar 45° (banco romano)", "Posterior e lombar sem barra."),
         _a("Good morning no Smith", "Dobradiça guiada, carga moderada."),
     ),
     "d5-posterior-2": (
-        _a("Mesa flexora (deitada)", "Segunda exposição com quadril estendido."),
+        _a("Mesa flexora (deitada)", "Segunda exposição; alonga menos que a sentada."),
         _a("Flexora em pé unilateral", "Uma perna por vez."),
     ),
     "d5-gluteo-1": (
         _a("Cadeira abdutora", "Glúteo médio, que o agachamento não alcança."),
         _a("Elevação de quadril na máquina", "Mesmo padrão do hip thrust, guiado."),
-        _a("Afundo caminhando", "Passada longa carrega o glúteo."),
-        _a("Agachamento sumô", "Abertura maior desloca para o quadril."),
+        _a("Coice na polia (extensão de quadril)", "Unilateral; carrega o encurtado."),
+        _a("Ponte de glúteo no solo com carga", "Sem máquina; amplitude menor."),
     ),
     "d5-quadriceps-1": (
         _a("Agachamento livre", "Se o dia 2 virou máquina, aqui entra o livre."),
@@ -195,8 +205,12 @@ ALTERNATIVAS: dict[str, tuple[Alternativa, ...]] = {
         _a("Rolagem de punho na barra", "Amplitude até os dedos."),
     ),
     "d6-antebraco-2": (
-        _a("Rosca martelo", "Braquiorradial com carga maior."),
+        # Rosca martelo NÃO entra aqui: o plano a classifica como bíceps
+        # (dia 6, "Rosca em cabo ou martelo"). Trocar a rosca inversa por
+        # ela moveria 2 séries de antebraço para bíceps na conferência.
+        _a("Rosca inversa na polia", "Tensão constante nos extensores."),
         _a("Extensão de punho na polia", "Se a rosca inversa já apareceu no dia 3."),
+        _a("Rolagem de punho na barra", "Pega o flexor junto; amplitude até os dedos."),
     ),
     "d6-biceps-1": (
         _a("Rosca direta com barra W", "Carga moderada, punho confortável."),
@@ -222,7 +236,7 @@ ALTERNATIVAS: dict[str, tuple[Alternativa, ...]] = {
         _a("Cadeira extensora", "Só isolamento se a perna estiver acumulada."),
     ),
     "d7-posterior-1": (
-        _a("Mesa flexora (deitada)", "Terceira exposição do posterior."),
+        _a("Mesa flexora (deitada)", "Terceira exposição; alonga menos que a sentada."),
         _a("Levantamento terra romeno leve", "Dobradiça com carga baixa."),
     ),
     "d7-ombro-1": (

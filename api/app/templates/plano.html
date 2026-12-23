@@ -12,6 +12,7 @@
   treino real. Glúteo e ombro aparecem com poucas séries dirigidas a eles e
   chegam ao alvo pelo indireto — é intencional.
 </p>
+<p id="resumo-conf" class="nota"></p>
 <div id="conferencia"></div>
 
 <h2 class="secao">Os sete dias</h2>
@@ -57,6 +58,18 @@ function alternativas(e) {
     const dados = await r.json();
     estado.hidden = true;
 
+    // Resumo em uma linha, e o selo de situação SÓ na exceção.
+    //
+    // Repetir "dentro do alvo" em verde nas dez linhas é uma coluna cujo
+    // valor é sempre o mesmo: não informa nada e treina o olho a ignorar
+    // justamente o aviso que importa no dia em que um grupo sair da faixa.
+    const dentro = dados.conferencia.filter((g) => g.situacao === "dentro_do_alvo").length;
+    const total = dados.conferencia.length;
+    document.getElementById("resumo-conf").textContent =
+      dentro === total
+        ? `${total} de ${total} grupos dentro do alvo.`
+        : `${dentro} de ${total} grupos dentro do alvo; os demais estão marcados abaixo.`;
+
     document.getElementById("conferencia").innerHTML = dados.conferencia
       .map((g) => `
         <div class="linha-conf">
@@ -64,7 +77,8 @@ function alternativas(e) {
           <span class="conf-num">${esc(g.series_diretas)} + ${esc(g.series_indiretas)} =
             <b>${esc(g.series_efetivas)}</b></span>
           <span class="conf-alvo">alvo ${esc(g.alvo_min)}–${esc(g.alvo_max)}</span>
-          <span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>
+          ${g.situacao === "dentro_do_alvo" ? "" :
+            `<span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>`}
         </div>`).join("");
 
     document.getElementById("dias").innerHTML = dados.dias.map((d) => `
@@ -84,9 +98,9 @@ function alternativas(e) {
                 <td>${esc(e.exercicio)}
                   ${e.observacao ? `<div class="nota">${esc(e.observacao)}</div>` : ""}
                   ${alternativas(e)}</td>
-                <td>${esc(e.grupo)}</td>
-                <td>${esc(e.series)}</td>
-                <td>${esc(e.rep_min)}–${esc(e.rep_max)}</td>
+                <td data-rotulo="Grupo">${esc(e.grupo)}</td>
+                <td data-rotulo="Séries">${esc(e.series)}</td>
+                <td data-rotulo="Reps">${esc(e.rep_min)}–${esc(e.rep_max)}</td>
               </tr>`).join("")}
           </tbody>
         </table>
