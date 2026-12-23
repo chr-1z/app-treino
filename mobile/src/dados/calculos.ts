@@ -147,3 +147,77 @@ export function duracaoCurta(inicioIso: string, fimIso: string | null): string {
   if (minutos < 60) return `${minutos} min`;
   return `${Math.floor(minutos / 60)}h ${String(minutos % 60).padStart(2, '0')}`;
 }
+
+/** Uma sessão de treino resumida para a tela do exercício. */
+export interface SessaoDoExercicio {
+  dia: string;
+  /** Maior carga do dia, entre as séries que valem para recorde. */
+  cargaKg: number;
+  /** Repetições da série que teve a maior carga. */
+  reps: number;
+  /** Quantas séries valendo foram feitas naquele dia. */
+  series: number;
+}
+
+/**
+ * A carga mais recente deste exercício.
+ *
+ * É a resposta para "com quanto eu estou agora", que é outra pergunta que
+ * "qual foi meu recorde". Depois de uma semana ruim ou de uma deload, as
+ * duas divergem — e é a carga atual que decide o que colocar na barra hoje.
+ *
+ * Usa só séries que valem para recorde: aquecimento é carga baixa de
+ * propósito e responderia a pergunta errada.
+ */
+export function ultimaCarga(series: SerieRegistrada[]): SessaoDoExercicio | null {
+  const sessoes = sessoesDoExercicio(series);
+  return sessoes[0] ?? null;
+}
+
+/**
+ * Histórico por dia, do mais recente para o mais antigo.
+ *
+ * Agrupa por dia e não por série porque a pergunta na academia é "quanto eu
+ * puxei da última vez", não "qual foi a terceira série de 14 dias atrás".
+ */
+export function sessoesDoExercicio(series: SerieRegistrada[]): SessaoDoExercicio[] {
+  const porDia = new Map<string, SessaoDoExercicio>();
+
+  for (const serie of seriesValidasParaRecorde(series)) {
+    const dia = diaLocal(serie.performed_at);
+    const atual = porDia.get(dia);
+    if (!atual) {
+      porDia.set(dia, { dia, cargaKg: serie.weight_kg, reps: serie.reps, series: 1 });
+      continue;
+    }
+    atual.series += 1;
+    // Empate de carga fica com a de MAIS repetições: mesma barra com mais
+    // reps é trabalho maior, e é o número que importa para decidir se sobe.
+    if (
+      serie.weight_kg > atual.cargaKg ||
+      (serie.weight_kg === atual.cargaKg && serie.reps > atual.reps)
+    ) {
+      atual.cargaKg = serie.weight_kg;
+      atual.reps = serie.reps;
+    }
+  }
+
+  return [...porDia.values()].sort((a, b) => b.dia.localeCompare(a.dia));
+}
+
+/**
+ * Variação percentual entre a carga atual e a de N sessões atrás.
+ *
+ * Null quando não há histórico suficiente — e isso é resposta, não erro:
+ * inventar 0% faria parecer estagnação onde só falta dado.
+ */
+export function variacaoDeCarga(
+  sessoes: SessaoDoExercicio[],
+  sessoesAtras = 4,
+): number | null {
+  const atual = sessoes[0];
+  const antiga = sessoes[Math.min(sessoesAtras, sessoes.length - 1)];
+  if (!atual || !antiga || antiga === atual) return null;
+  if (antiga.cargaKg <= 0) return null;
+  return ((atual.cargaKg - antiga.cargaKg) / antiga.cargaKg) * 100;
+}

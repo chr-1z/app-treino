@@ -122,7 +122,7 @@ window.Treino = {
   // em vez de ser repetido em cada página.
   // Todo texto digitado pelo usuário passa por aqui antes de ir para o
   // innerHTML. Sem isso, um exercício chamado <img onerror=...> executaria
-  // código na página — e o token de acesso está no localStorage dela.
+  // código na página — e o token de acesso está no sessionStorage dela.
   esc: (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
 

@@ -30,6 +30,9 @@ import { API_BASE_URL } from '../config';
  */
 const STATUS_SERVIDOR_SUBINDO = [502, 503, 504];
 
+/** Por que a renovação do token falhou. A diferença decide se desloga. */
+type RenovacaoFalhou = 'sessao_acabou' | 'rede_falhou';
+
 const CHAVE_ACCESS = 'treino.access_token';
 const CHAVE_REFRESH = 'treino.refresh_token';
 const CHAVE_EMAIL = 'treino.email';
@@ -172,16 +175,45 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
    * fila crescia até o dono sair e entrar de novo. O refresh era guardado no
    * login e nunca lido.
    */
-  const renovarToken = useCallback(async (): Promise<string | null> => {
+  const renovarToken = useCallback(async (): Promise<RenovacaoFalhou | string> => {
     const refresh = await SecureStore.getItemAsync(CHAVE_REFRESH);
-    if (!refresh) return null;
+    if (!refresh) return 'sessao_acabou';
 
-    const resposta = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!resposta.ok) return null;
+    // CUIDADO AO MEXER: este caminho desloga o usuário quando falha, e por
+    // isso precisa separar "o refresh foi recusado" de "a rede não ajudou".
+    //
+    // Sem essa separação, o cold start do Render matava a sessão: a
+    // sincronização das 30 min vai com o access token de 15 min vencido,
+    // leva 401, pede renovação, o servidor hibernado responde 502 em meio
+    // segundo, e o app entendia isso como sessão expirada. O dono abria o
+    // app na tela de login sem ter feito nada.
+    //
+    // Também havia um segundo modo de falha: sem AbortController, um fetch
+    // pendurado nunca resolvia e deixava `sincronizando` preso em true para
+    // sempre — toda sincronização seguinte caía fora no início, e a fila
+    // parava até reiniciar o app.
+    const controle = new AbortController();
+    const timer = setTimeout(() => controle.abort(), 90_000);
+    let resposta: Response;
+    try {
+      resposta = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh }),
+        signal: controle.signal,
+      });
+    } catch {
+      return 'rede_falhou';
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (STATUS_SERVIDOR_SUBINDO.includes(resposta.status)) return 'rede_falhou';
+    // 401 e 403 são recusa de verdade: o refresh venceu ou foi rotacionado
+    // por outro aparelho. Qualquer outro código é problema do servidor, e
+    // deslogar por causa dele seria punir o usuário por um 500.
+    if (resposta.status === 401 || resposta.status === 403) return 'sessao_acabou';
+    if (!resposta.ok) return 'rede_falhou';
 
     const corpo = (await resposta.json()) as {
       access_token: string;
@@ -219,8 +251,16 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
       // acabou de verdade.
       if (resultado.erro?.includes('401')) {
         const novo = await renovarToken();
-        if (novo) resultado = await sincronizar(db, API_BASE_URL, novo);
-        else await sair();
+        if (novo === 'sessao_acabou') {
+          // Só aqui a sessão acabou de verdade.
+          await sair();
+        } else if (novo === 'rede_falhou') {
+          // Servidor acordando ou rede ruim: a sessão continua válida e a
+          // próxima rodada tenta de novo. Deslogar aqui seria o bug.
+          resultado = { ...resultado, erro: 'Servidor indisponível agora; tentaremos de novo.' };
+        } else {
+          resultado = await sincronizar(db, API_BASE_URL, novo);
+        }
       }
 
       if (resultado.erro) setErroSync(resultado.erro);

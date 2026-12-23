@@ -93,7 +93,7 @@
     const select = form.elements.exercise_id;
     const atual = select.value;
     select.innerHTML = exercicios.length
-      ? exercicios.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join("")
+      ? exercicios.map((e) => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join("")
       : '<option value="">Cadastre um exercício primeiro</option>';
     if (atual) select.value = atual;
     if (rt.ok) desenhar(await rt.json());

@@ -136,6 +136,10 @@ class ExercicioPlanoOut(BaseModel):
 
     slug: str
     grupo: str
+    # Rótulo acentuado. Nasce com default porque campo novo OBRIGATÓRIO foi
+    # exatamente o que quebrou a tela do plano no app hoje: a guarda do
+    # cliente recusava a resposta inteira de uma API mais antiga.
+    grupo_rotulo: str = ""
     exercicio: str
     series: int
     rep_min: int

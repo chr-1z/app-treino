@@ -99,8 +99,8 @@ export async function criarExercicio(
     ...base,
   };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO exercise (id, name, muscle_group, equipment, instructions,
                              gif_asset, video_url, is_archived, secondary_muscles,
                              created_at, updated_at, sync_version)
@@ -117,7 +117,7 @@ export async function criarExercicio(
       linha.updated_at,
       linha.sync_version,
     );
-    await enqueue(db, 'exercise', id, 'upsert', linha);
+    await enqueue(txn, 'exercise', id, 'upsert', linha);
   });
 
   return id;
@@ -160,8 +160,8 @@ export async function iniciarTreino(db: SQLiteDatabase): Promise<string> {
   const base = camposNovos();
   const linha = { id, started_at: base.created_at, finished_at: null, notes: '', ...base };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO workout_session (id, started_at, notes, created_at, updated_at, sync_version)
        VALUES (?, ?, '', ?, ?, ?)`,
       id,
@@ -170,7 +170,7 @@ export async function iniciarTreino(db: SQLiteDatabase): Promise<string> {
       linha.updated_at,
       linha.sync_version,
     );
-    await enqueue(db, 'workout_session', id, 'upsert', linha);
+    await enqueue(txn, 'workout_session', id, 'upsert', linha);
   });
 
   return id;
@@ -182,8 +182,8 @@ export async function encerrarTreino(
   notas = '',
 ): Promise<void> {
   const t = agora();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `UPDATE workout_session
           SET finished_at = ?, notes = ?, updated_at = ?, sync_version = sync_version + 1
         WHERE id = ?`,
@@ -192,11 +192,11 @@ export async function encerrarTreino(
       t,
       id,
     );
-    const linha = await db.getFirstAsync<Record<string, unknown>>(
+    const linha = await txn.getFirstAsync<Record<string, unknown>>(
       `SELECT * FROM workout_session WHERE id = ?`,
       id,
     );
-    if (linha) await enqueue(db, 'workout_session', id, 'upsert', linha);
+    if (linha) await enqueue(txn, 'workout_session', id, 'upsert', linha);
   });
 }
 
@@ -249,8 +249,8 @@ export async function registrarSerie(
     ...base,
   };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO set_log (id, session_id, exercise_id, set_number, weight_kg, reps,
                             rpe, rir, is_warmup, performed_at,
                             created_at, updated_at, sync_version)
@@ -269,7 +269,7 @@ export async function registrarSerie(
       linha.updated_at,
       linha.sync_version,
     );
-    await enqueue(db, 'set_log', id, 'upsert', linha);
+    await enqueue(txn, 'set_log', id, 'upsert', linha);
   });
 
   return id;
@@ -278,8 +278,8 @@ export async function registrarSerie(
 /** Exclusão lógica: DELETE físico seria invisível para o outro lado do sync. */
 export async function apagarSerie(db: SQLiteDatabase, id: string): Promise<void> {
   const t = agora();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `UPDATE set_log
           SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1
         WHERE id = ?`,
@@ -287,7 +287,7 @@ export async function apagarSerie(db: SQLiteDatabase, id: string): Promise<void>
       t,
       id,
     );
-    await enqueue(db, 'set_log', id, 'delete', { id, deleted_at: t, updated_at: t });
+    await enqueue(txn, 'set_log', id, 'delete', { id, deleted_at: t, updated_at: t });
   });
 }
 
@@ -340,7 +340,12 @@ export async function seriesDoExercicioDesde(
   // Usa ix_setlog_exercise_performed; sem o corte por data isto varreria a
   // tabela inteira a cada abertura do gráfico.
   return db.getAllAsync<SerieRegistrada>(
-    `SELECT id, exercise_id, set_number, weight_kg, reps, rpe, is_warmup, performed_at
+    // `rir` entra aqui porque o tipo SerieRegistrada o declara. Faltando na
+    // seleção, toda linha vinha com rir indefinido e NADA acusava: o tipo
+    // dizia que o campo existia, o tsc confiava no tipo, e quem lesse
+    // `s.rir` receberia undefined em vez de null.
+    `SELECT id, exercise_id, set_number, weight_kg, reps, rpe, rir,
+            is_warmup, performed_at
        FROM set_log
       WHERE exercise_id = ? AND performed_at >= ? AND deleted_at IS NULL
       ORDER BY performed_at ASC`,
@@ -372,8 +377,8 @@ export async function registrarPesagem(
   const base = camposNovos();
   const linha = { id, weight_kg: pesoKg, measured_at: base.created_at, ...base };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO body_weight (id, weight_kg, measured_at, created_at, updated_at, sync_version)
        VALUES (?, ?, ?, ?, ?, ?)`,
       id,
@@ -383,7 +388,7 @@ export async function registrarPesagem(
       linha.updated_at,
       linha.sync_version,
     );
-    await enqueue(db, 'body_weight', id, 'upsert', linha);
+    await enqueue(txn, 'body_weight', id, 'upsert', linha);
   });
 
   return id;

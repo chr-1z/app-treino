@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import false, select
@@ -48,6 +50,23 @@ from app.schemas.stats import (
     VolumeSemanalOut,
 )
 from app.security import get_current_user
+
+
+@dataclass(frozen=True)
+class SerieParaPR:
+    """O mínimo que `detectar_prs` lê de uma série.
+
+    Existe para a consulta de recordes trazer colunas em vez de objetos
+    mapeados: o histórico de recorde não tem recorte de tempo por natureza, e
+    carregar SetLog inteiro de uma tabela que só cresce é o que pesa em
+    0,1 vCPU. Satisfaz o Protocol `SerieLike`.
+    """
+
+    weight_kg: Decimal
+    reps: int
+    is_warmup: bool
+    performed_at: datetime
+
 
 router = APIRouter(prefix="/v1/stats", tags=["stats"])
 
@@ -120,18 +139,31 @@ def listar_records(
     recálculo falhou. A tabela materializada continua existindo para o app
     offline e para o sync.
     """
-    series = list(
-        db.scalars(
-            select(SetLog).where(
-                SetLog.user_id == usuario.id,
-                SetLog.deleted_at.is_(None),
-            )
+    # Só as colunas que `detectar_prs` lê, e não o objeto SetLog inteiro.
+    #
+    # Recorde é marca de TODA a vida: pôr uma janela de tempo aqui faria um
+    # PR de dois anos atrás sumir da tela, que é mudar o significado da
+    # palavra, não otimizar. Então o histórico continua inteiro e o que se
+    # corta é o peso de cada linha — em 0,1 vCPU e 512 MB, materializar
+    # objetos mapeados de um histórico que só cresce é o que acaba doendo.
+    #
+    # A ordem cronológica importa: `detectar_prs` resolve empate pela série
+    # MAIS ANTIGA percorrendo a lista em ordem e trocando só com `>`.
+    linhas = db.execute(
+        select(
+            SetLog.exercise_id,
+            SetLog.weight_kg,
+            SetLog.reps,
+            SetLog.is_warmup,
+            SetLog.performed_at,
         )
-    )
+        .where(SetLog.user_id == usuario.id, SetLog.deleted_at.is_(None))
+        .order_by(SetLog.performed_at)
+    ).all()
 
-    por_exercicio: dict[uuid.UUID, list[SetLog]] = defaultdict(list)
-    for s in series:
-        por_exercicio[s.exercise_id].append(s)
+    por_exercicio: dict[uuid.UUID, list[SerieParaPR]] = defaultdict(list)
+    for exercise_id, weight_kg, reps, is_warmup, performed_at in linhas:
+        por_exercicio[exercise_id].append(SerieParaPR(weight_kg, reps, is_warmup, performed_at))
 
     exercicios = {
         ex.id: ex
@@ -433,6 +465,7 @@ def plano_de_referencia() -> PlanoOut:
                     ExercicioPlanoOut(
                         slug=slug_do_slot(d, i),
                         grupo=e.grupo,
+                        grupo_rotulo=nome_exibido(e.grupo),
                         exercicio=e.exercicio,
                         series=e.series,
                         rep_min=e.rep_min,

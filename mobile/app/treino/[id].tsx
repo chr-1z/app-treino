@@ -14,7 +14,7 @@
  *    de envio.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -134,6 +134,7 @@ export default function TelaTreino() {
     series: SerieRegistrada[];
     exercicios: Exercicio[];
     aberto: boolean;
+    fim: string | null;
     inicio: string;
   }>(async () => {
     const [series, exercicios] = await Promise.all([
@@ -148,6 +149,11 @@ export default function TelaTreino() {
       series,
       exercicios,
       aberto: treino?.finished_at == null,
+      // O fim era lido e DESCARTADO: guardava-se só o booleano. A tela então
+      // passava AGORA como fim de um treino já encerrado, e um treino de três
+      // dias atrás mostrava "72h 00" — enquanto a lista, que usa o
+      // `finished_at` de verdade, mostrava "58 min" para o mesmo treino.
+      fim: treino?.finished_at ?? null,
       inicio: treino?.started_at ?? new Date().toISOString(),
     };
   }, [db, id]);
@@ -172,6 +178,27 @@ export default function TelaTreino() {
     [series, atual],
   );
   const sugestao = useMemo(() => proximaSerieSugerida(seriesDoAtual), [seriesDoAtual]);
+
+  // Semeia peso e repetições a partir da última série DAQUELE exercício.
+  //
+  // Antes, `sugestao` era calculada e só o `set_number` era aproveitado:
+  // peso e reps ficavam nos 20 kg × 8 do estado inicial. Dentro de uma mesma
+  // montagem da tela isso não aparecia, porque o formulário não limpa. Mas
+  // sair do treino e voltar pela lista remonta a tela, e ela reabria em
+  // 20 kg × 8 com o botão dizendo "Registrar série 4". Entre séries, com o
+  // celular na mão, toca-se sem ler — e grava 20 kg no agachamento.
+  //
+  // Semeia só na TROCA de exercício, nunca a cada série: sobrescrever o que
+  // o dono acabou de digitar seria pior que o defeito original.
+  const semeadoPara = useRef<string | null>(null);
+  useEffect(() => {
+    if (!atual || semeadoPara.current === atual) return;
+    semeadoPara.current = atual;
+    // Exercício sem histórico na sessão devolve 0; aí o padrão da tela vale
+    // mais que um campo zerado, que não dá para registrar.
+    if (sugestao.weight_kg > 0) setPeso(sugestao.weight_kg);
+    if (sugestao.reps > 0) setReps(sugestao.reps);
+  }, [atual, sugestao.weight_kg, sugestao.reps]);
 
   async function registrar() {
     if (!atual) return;
@@ -226,7 +253,7 @@ export default function TelaTreino() {
     <ScrollView style={e.tela} contentContainerStyle={e.conteudo} keyboardShouldPersistTaps="handled">
       <Cartao>
         <View style={{ flexDirection: 'row' }}>
-          <Metrica rotulo="Duração" valor={duracaoCurta(consulta.dados?.inicio ?? new Date().toISOString(), aberto ? null : new Date().toISOString())} />
+          <Metrica rotulo="Duração" valor={duracaoCurta(consulta.dados?.inicio ?? new Date().toISOString(), consulta.dados?.fim ?? null)} />
           <Metrica rotulo="Séries" valor={series.length} />
           <Metrica rotulo="Volume" valor={volume.toLocaleString('pt-BR')} unidade="kg" />
         </View>

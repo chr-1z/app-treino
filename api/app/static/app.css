@@ -307,6 +307,12 @@ button, .btn, .btn-video, .btn-texto {
   .tabela caption { display: block; width: 100%; }
   /* A ação ocupa a coluna da direita em todas as linhas do bloco. */
   .tabela td:last-child { grid-column: 2; grid-row: 1 / -1; justify-self: end; }
+  /* Exceção: na tabela do plano a ÚLTIMA célula é dado ("Reps 10–14"), não
+     ação. Sem isto ela ia para a coluna estreita da direita e, com a lista
+     de substitutos aberta, flutuava no meio vertical de um bloco alto,
+     longe do nome do exercício. `vertical-align: top` não resolve: ele não
+     tem efeito depois que a linha vira grade. */
+  .dia .tabela td:last-child { grid-column: 1; grid-row: auto; justify-self: start; }
   .tabela caption { text-align: left; }
 
   /* Métrica no celular é linha, não cartão: três cartões em grade de duas
