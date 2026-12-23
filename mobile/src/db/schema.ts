@@ -119,6 +119,10 @@ export const MIGRATIONS: string[] = [
   --   api_cursor   -> último updated_at recebido da API
   --   hc_token     -> changes token do Health Connect
   --   hc_last_read -> fallback para quando o token do Health Connect expira
+  -- Guarda também um cache que não é de sincronização:
+  --   plano_referencia -> JSON do plano vindo de /v1/stats/plan, para a
+  --                       tela do plano abrir offline. É esta a lista que
+  --                       se consulta antes de escolher uma chave nova.
   CREATE TABLE IF NOT EXISTS sync_state (
     key         TEXT PRIMARY KEY,
     value       TEXT NOT NULL,

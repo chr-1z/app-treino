@@ -19,6 +19,7 @@ from sqlalchemy import false, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.domain.alternativas import alternativas_do_slot, slug_do_slot
 from app.domain.metrics import (
     PERIODOS_PERMITIDOS,
     TIPOS_DE_METRICA,
@@ -29,9 +30,10 @@ from app.domain.metrics import (
 )
 from app.domain.plano import DIVISAO_A, volume_efetivo_planejado
 from app.domain.records import detectar_prs
-from app.domain.volume import SerieParaVolume, calcular_volume
+from app.domain.volume import SerieParaVolume, calcular_volume, nome_exibido
 from app.models.entities import BodyWeight, Exercise, HealthMetric, SetLog, UserAccount
 from app.schemas.stats import (
+    AlternativaOut,
     BodyWeightOut,
     DiaPlanoOut,
     ExercicioPlanoOut,
@@ -394,6 +396,7 @@ def volume_semanal(
         grupos=[
             VolumeGrupoOut(
                 grupo=g.grupo,
+                grupo_rotulo=nome_exibido(g.grupo),
                 series_diretas=g.series_diretas,
                 series_indiretas=g.series_indiretas,
                 series_efetivas=g.series_efetivas,
@@ -428,14 +431,19 @@ def plano_de_referencia() -> PlanoOut:
                 total_series=d.total_series,
                 exercicios=[
                     ExercicioPlanoOut(
+                        slug=slug_do_slot(d, i),
                         grupo=e.grupo,
                         exercicio=e.exercicio,
                         series=e.series,
                         rep_min=e.rep_min,
                         rep_max=e.rep_max,
                         observacao=e.observacao,
+                        alternativas=[
+                            AlternativaOut(nome=a.nome, motivo=a.motivo)
+                            for a in alternativas_do_slot(slug_do_slot(d, i))
+                        ],
                     )
-                    for e in d.exercicios
+                    for i, e in enumerate(d.exercicios)
                 ],
             )
             for d in DIVISAO_A
@@ -444,6 +452,7 @@ def plano_de_referencia() -> PlanoOut:
         conferencia=[
             VolumeGrupoOut(
                 grupo=g.grupo,
+                grupo_rotulo=nome_exibido(g.grupo),
                 series_diretas=g.series_diretas,
                 series_indiretas=g.series_indiretas,
                 series_efetivas=g.series_efetivas,

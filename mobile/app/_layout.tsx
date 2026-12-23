@@ -39,6 +39,7 @@ function Rotas() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="(abas)" options={{ headerShown: false }} />
+      <Stack.Screen name="plano" options={{ title: 'Plano' }} />
       <Stack.Screen name="treino/[id]" options={{ title: 'Treino' }} />
       <Stack.Screen name="exercicio/[id]" options={{ title: 'Exercício' }} />
     </Stack>

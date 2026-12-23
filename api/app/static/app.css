@@ -3,12 +3,32 @@
    do Render, justamente no pior momento possível. */
 
 :root {
-  --fundo: #111418;
-  --cartao: #1a1f26;
-  --borda: #2a313a;
-  --texto: #e7ecf2;
-  --suave: #96a2b1;
+  /* Três degraus de superfície e nenhuma sombra. A hierarquia vem de
+     contraste de superfície e de uma linha de 1px — para destacar algo,
+     SUBA a superfície, não jogue sombra. */
+  --fundo: #0e1115;
+  --cartao: #171c22;
+  --cartao-alto: #1e242c;
+  --campo: #0a0d11;
+
+  /* Duas bordas, com funções diferentes.
+     `--borda` é divisor interno e é discreta de propósito (1,57:1).
+     `--borda-forte` dá 3,24:1 sobre o fundo e é o limite de COMPONENTE DE
+     INTERFACE — campo e botão —, onde a WCAG 1.4.11 pede 3:1. O cartão não
+     é componente de interface e segue com a borda discreta. */
+  --borda: #2f3742;
+  --borda-forte: #5a6675;
+
+  --texto: #e7ecf2;   /* 15,9:1 */
+  --suave: #96a2b1;   /*  7,3:1 */
+
+  /* Cor com função, não decoração.
+     `--destaque` é o DADO: linha de gráfico, valor de recorde, barra.
+     `--acao` preenche botão — mais escuro para o botão não virar a coisa
+     mais luminosa de uma tela cujo assunto é o número. */
   --destaque: #4ade80;
+  --acao: #2fbf6e;
+  --acao-texto: #06240f;
   --erro: #f87171;
 }
 
@@ -51,14 +71,22 @@ body {
 .marca { font-weight: 700; color: var(--texto); text-decoration: none; }
 .menu { display: flex; gap: 1rem; flex: 1; flex-wrap: wrap; }
 .menu a { color: var(--suave); text-decoration: none; }
+/* O item ativo se distinguia só pela cor. A régua embaixo dá o mesmo
+   sinal para quem não separa verde de cinza. */
 .menu a:hover, .menu a.ativo { color: var(--destaque); }
+.menu a.ativo { box-shadow: inset 0 -2px 0 var(--destaque); }
 .conteudo { max-width: 920px; margin: 0 auto; padding: 1.2rem; }
 h1 { font-size: 1.4rem; margin: .4rem 0 1.2rem; }
-h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--suave); font-weight: 600; }
+/* `h2` nomeia um objeto (nome do exercício, título do treino): branco.
+   Rótulo de seção usa `.secao`, definido mais abaixo. */
+h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--texto); font-weight: 600; }
 
 /* ---- blocos ---- */
 .grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 1rem; }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 1rem; }
+/* Cartões irmãos se encostavam e formavam uma costura de borda dupla,
+   parecendo um elemento só partido no meio. */
+.cartao + .cartao, .cartao + section, section + .cartao { margin-top: 1rem; }
 .cartao-estreito { max-width: 360px; display: flex; flex-direction: column; gap: .4rem; }
 .numero { font-size: 1.8rem; font-weight: 700; margin: 0; }
 .lista { margin: 0; padding-left: 1.1rem; }
@@ -68,12 +96,12 @@ h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--suave); font-weight: 600; 
 /* ---- formulários ---- */
 label { font-size: .85rem; color: var(--suave); }
 input, select {
-  background: #0d1116; color: var(--texto);
-  border: 1px solid var(--borda); border-radius: 8px; padding: .6rem;
+  background: var(--campo); color: var(--texto);
+  border: 1px solid var(--borda-forte); border-radius: 6px; padding: .6rem;
   font: inherit; width: 100%;
 }
 button {
-  background: var(--destaque); color: #06240f; border: 0; border-radius: 8px;
+  background: var(--acao); color: var(--acao-texto); border: 0; border-radius: 6px;
   padding: .65rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
   margin-top: .6rem;
 }
@@ -84,7 +112,19 @@ button[disabled] { opacity: .6; cursor: progress; }
 .filtros select { width: auto; min-width: 150px; }
 
 /* ---- exercícios ---- */
-.gif { width: 100%; border-radius: 8px; background: #0d1116; }
+/* Nome de GIF cadastrado sem o arquivo no disco é o estado de 100% do
+   catálogo hoje. Sem o `onerror` do template, o navegador desenhava o
+   ícone de imagem quebrada e o texto alternativo numa barra preta de
+   largura total — ausência de GIF parecendo defeito, que é o oposto do
+   que o projeto decidiu. A proporção fixa evita o salto de layout
+   enquanto o arquivo carrega, quando ele existir. */
+.gif {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--campo);
+}
 .btn-video {
   display: inline-block; margin: .5rem 0; padding: .35rem .8rem;
   border: 1px solid var(--destaque); border-radius: 999px;
@@ -103,6 +143,13 @@ button[disabled] { opacity: .6; cursor: progress; }
 /* ---- gráfico ---- */
 .grafico { width: 100%; height: auto; color: var(--destaque); }
 .grafico .eixo { fill: var(--suave); font-size: 15px; }
+/* <circle> sem fill herda PRETO do SVG, não a cor do texto. Sobre um fundo
+   quase preto os pontos simplesmente não existiam — e são eles que provam
+   que a média móvel não escondeu nenhuma pesagem. */
+.grafico circle { fill: currentColor; }
+/* Na página de peso o ponto é a medida crua e a linha é a suavização: tom
+   próprio para as duas não se confundirem. */
+#grafico.grafico-peso circle { fill: var(--suave); opacity: 1; }
 /* Linha de base do gráfico: ancora a leitura sem roubar contraste da série. */
 .grafico .base { stroke: var(--borda); stroke-width: 1; }
 
@@ -165,6 +212,9 @@ button, .btn, .btn-video, .btn-texto {
   color: var(--suave); text-align: left;
 }
 .cartoes .numero { font-size: 1.5rem; }
+/* Uma métrica só não precisa de 880px. A grade de `auto-fit` dava a linha
+   inteira ao único filho, e sobrava um cartão 95% vazio na /evolucao. */
+.cartoes:has(> :only-child) { grid-template-columns: minmax(180px, 260px); }
 /* Peso e data não precisam de uma linha inteira num monitor; no celular a
    regra de @media devolve a largura total. */
 /* Só a partir do tablet: no celular a regra de @media devolve a linha
@@ -197,17 +247,98 @@ button, .btn, .btn-video, .btn-texto {
 
 @media (max-width: 640px) {
   .conteudo { padding: 1rem .8rem; }
-  .topo { gap: .8rem; padding: .7rem .8rem; }
-  .menu { gap: .8rem; font-size: .95rem; order: 3; flex-basis: 100%; }
+  .topo { gap: .5rem; padding: .55rem .8rem; }
 
-  /* Rolagem horizontal própria em vez de a página inteira rolar de lado:
-     uma tabela larga não pode arrastar o cabeçalho junto. */
-  .tabela { display: block; overflow-x: auto; white-space: nowrap; }
+  /* O menu rolava para a segunda linha e o cabeçalho passava de 139px —
+     15% da tela gastos em navegação, em toda página, antes de qualquer
+     dado. Uma linha só, com rolagem própria, derruba isso para ~85px. */
+  .menu {
+    gap: 1.1rem; font-size: .95rem; order: 3; flex-basis: 100%;
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    padding-bottom: .15rem;
+  }
+  .menu::-webkit-scrollbar { display: none; }
+  .menu a { white-space: nowrap; }
 
-  /* Campo e botão ocupam a linha toda: no celular, filtro lado a lado
-     vira dois alvos de 40px grudados. */
+  /* A LINHA VIRA BLOCO. Com `overflow-x: auto` a última coluna — que é
+     justamente a coluna de ação, o único alvo clicável — começava depois
+     da borda visível e só aparecia arrastando de lado. Ninguém descobre
+     uma ação que não está na tela. */
+  .tabela, .tabela tbody, .tabela tr, .tabela td { display: block; width: 100%; }
+  .tabela { white-space: normal; overflow-x: visible; }
+  .tabela thead {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%);
+  }
+  .tabela tr {
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: center; column-gap: .8rem; row-gap: .1rem;
+    padding: .55rem .2rem; border-bottom: 1px solid var(--borda);
+  }
+  .tabela td { border: 0; padding: 0; }
+  /* Com o cabeçalho escondido, a célula precisa dizer o que ela é. O
+     rótulo só existe onde o template o declarou: a primeira coluna
+     (a data) se explica sozinha e não ganha prefixo. */
+  .tabela td[data-rotulo]::before {
+    content: attr(data-rotulo) " ";
+    color: var(--suave);
+    font-size: .82rem;
+  }
+  .tabela td[data-rotulo] {
+    /* Coluna 1 explícita: sem isto a colocação automática da grade jogava
+       uma das células para a direita, ao lado da ação, e o par
+       rótulo/valor ficava espalhado pela linha sem critério. */
+    grid-column: 1;
+    display: flex; gap: .35rem; align-items: baseline;
+    font-size: .9rem; color: var(--suave);
+  }
+  .tabela td:first-child { font-weight: 600; }
+  /* "Carregando...", "Nenhum treino registrado" e as mensagens de erro são
+     um <td colspan> solitário: sendo :first-child E :last-child ao mesmo
+     tempo, a regra da ação acima os empurrava em negrito para a coluna
+     estreita da direita. Aparece em todo cold start, em toda tabela. */
+  .tabela td[colspan] {
+    grid-column: 1 / -1;
+    justify-self: start;
+    font-weight: 400;
+  }
+  /* O caption perdeu a largura da tabela quando ela virou bloco e quebrava
+     uma palavra por linha. */
+  .tabela caption { display: block; width: 100%; }
+  /* A ação ocupa a coluna da direita em todas as linhas do bloco. */
+  .tabela td:last-child { grid-column: 2; grid-row: 1 / -1; justify-self: end; }
+  .tabela caption { text-align: left; }
+
+  /* Métrica no celular é linha, não cartão: três cartões em grade de duas
+     colunas deixam o terceiro sozinho com meia tela vazia ao lado, e as
+     três juntas tomavam ~470px antes do gráfico aparecer. */
+  .cartoes {
+    grid-template-columns: 1fr; gap: 0;
+    border: 1px solid var(--borda); border-radius: 8px;
+  }
+  /* Grade de duas colunas, e não flex com space-between: o cartão de peso
+     tem um terceiro filho (a nota), e com flex ele virava uma terceira
+     coluna espremida ao lado do número. Na grade a nota ocupa a linha de
+     baixo inteira, onde texto corrido pertence. */
+  .cartoes .cartao {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: .8rem; row-gap: .15rem;
+    border: 0; border-bottom: 1px solid var(--borda); border-radius: 0;
+    padding: .6rem .9rem; background: transparent;
+  }
+  .cartoes .cartao:last-child { border-bottom: 0; }
+  .cartoes .numero { font-size: 1.3rem; justify-self: end; }
+  .cartoes .cartao .nota { grid-column: 1 / -1; }
+  .cartoes .rotulo { text-transform: none; letter-spacing: 0; font-size: .85rem; }
+
+  /* Campo e filtro ocupam a linha toda; o botão, não. Botão de borda a
+     borda em verde sólido vira a coisa mais luminosa da tela, acima do
+     dado que a página veio mostrar. */
   .filtros { gap: .6rem; }
-  .filtros select, .filtros input, .filtros .btn { width: 100%; min-width: 0; max-width: none; }
+  .filtros select, .filtros input { width: 100%; min-width: 0; max-width: none; }
+  .filtros .btn, .filtros button { width: auto; min-width: 140px; }
 }
 
 /* ------------------------------------------------------------------
@@ -221,7 +352,8 @@ button, .btn, .btn-video, .btn-texto {
 .grupo { padding: .9rem 0; border-bottom: 1px solid var(--borda); }
 .grupo:last-child { border-bottom: 0; }
 .grupo-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; }
-.grupo-topo strong { text-transform: capitalize; }
+/* Sem `capitalize`: o rótulo já vem pronto e acentuado da API, e a
+   regra estragaria qualquer nome de mais de uma palavra. */
 
 .barra-fundo {
   position: relative; height: 18px; margin: .45rem 0 .35rem;
@@ -254,7 +386,7 @@ button, .btn, .btn-video, .btn-texto {
   border-bottom: 1px solid var(--borda); font-size: .9rem;
 }
 .linha-conf:last-child { border-bottom: 0; }
-.conf-grupo { text-transform: capitalize; }
+
 .conf-num, .conf-alvo { font-variant-numeric: tabular-nums; color: var(--suave); }
 .dia { margin: 1.5rem 0; }
 .dia-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
@@ -267,3 +399,112 @@ button, .btn, .btn-video, .btn-texto {
 }
 /* A conferência termina colada no título seguinte sem isto. */
 .linha-conf + h2, #conferencia + h2 { margin-top: 2rem; }
+
+/* Substitutos de um slot do plano.
+   Fechado por padrão: a lista inteira aberta são 101 linhas e enterra o
+   plano, que é o que a página veio mostrar. */
+.alts {
+  margin-top: 0.35rem;
+}
+.alts > summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--suave);
+  /* Alvo de toque: o triângulo nativo tem poucos pixels no celular. */
+  padding: 0.35rem 0;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  /* display:flex apaga o marcador nativo no Chromium, e some a única pista
+     de que a linha abre. O triângulo abaixo é o substituto. */
+  list-style: none;
+}
+.alts > summary::-webkit-details-marker {
+  display: none;
+}
+.alts > summary::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.12s ease;
+}
+.alts[open] > summary::before {
+  transform: rotate(90deg);
+}
+.alts > summary:hover {
+  color: var(--texto);
+}
+.alts[open] > summary {
+  color: var(--texto);
+}
+.alts ul {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1rem;
+  list-style: none;
+  border-left: 2px solid var(--borda);
+}
+.alts li {
+  padding: 0.3rem 0 0.3rem 0.6rem;
+}
+.alt-nome {
+  display: block;
+  font-size: 0.86rem;
+}
+.alts .nota {
+  display: block;
+  margin-top: 0.1rem;
+}
+
+/* Linha do plano com a lista de substitutos aberta: sem isto, grupo, séries
+   e reps flutuam no meio vertical da célula e perdem a ligação com o nome
+   do exercício, que fica lá em cima. */
+.dia .tabela td {
+  vertical-align: top;
+}
+
+/* ------------------------------------------------------------------
+   Alvos de toque e peso visual das ações.
+
+   A regra de 44px já existia para `button`, mas não alcançava campo nem
+   link. Um `<a>abrir</a>` dentro de tabela media 35×20 no celular: é um
+   alvo de dedo, não texto corrido.
+   ------------------------------------------------------------------ */
+input, select, textarea { min-height: 44px; }
+
+.tabela a {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 .4rem;
+}
+
+/* Vermelho repetido em toda linha deixa de significar alerta e só deixa a
+   tabela nervosa. A cor de perigo aparece quando o dedo ou o foco chega. */
+.tabela .perigo { color: var(--suave); }
+.tabela .perigo:hover,
+.tabela .perigo:focus-visible { color: var(--erro); }
+
+/* Parágrafo de mensagem nasce vazio e some do fluxo até ter texto; sem
+   isto sobravam ~90px mortos no fim de todo formulário. */
+.erro:empty, .vazio:empty, .nota:empty { display: none; }
+
+/* Dígitos de largura fixa no painel inteiro: comparar 4307.5 com 8220 em
+   colunas desalinhadas obriga a ler dígito a dígito. */
+body { font-feature-settings: "tnum" 1; }
+.tabela td { font-variant-numeric: tabular-nums; }
+
+/* Rótulo de seção: o papel que o `h2` cinza cumpria antes de ser
+   separado do `h2` que nomeia um objeto. */
+.secao {
+  font-size: .78rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--suave);
+  font-weight: 600;
+  margin: 0 0 .5rem;
+}

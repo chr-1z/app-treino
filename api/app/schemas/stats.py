@@ -96,6 +96,10 @@ class VolumeGrupoOut(BaseModel):
     """Volume semanal de um grupo muscular, direto e indireto separados."""
 
     grupo: str
+    # Rótulo acentuado para a tela. Campo separado porque `grupo` é a chave
+    # canônica sem acento e precisa continuar sendo — é por ela que a web e
+    # o app casam o grupo com o alvo.
+    grupo_rotulo: str
     series_diretas: float
     series_indiretas: float
     series_efetivas: float
@@ -117,13 +121,27 @@ class VolumeSemanalOut(BaseModel):
     grupos: list[VolumeGrupoOut]
 
 
+class AlternativaOut(BaseModel):
+    nome: str
+    motivo: str
+
+
 class ExercicioPlanoOut(BaseModel):
+    """Um slot do plano: o exercício padrão mais o que pode ocupar o lugar dele.
+
+    `slug` identifica o SLOT, não o exercício. É ele que a escolha do dono
+    referencia, por isso vai no corpo mesmo sendo dado interno: sem ele a
+    troca não tem onde se ancorar.
+    """
+
+    slug: str
     grupo: str
     exercicio: str
     series: int
     rep_min: int
     rep_max: int
     observacao: str
+    alternativas: list[AlternativaOut]
 
 
 class DiaPlanoOut(BaseModel):

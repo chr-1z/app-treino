@@ -38,6 +38,10 @@
 
 <header class="topo">
   <a class="marca" href="/">App&nbsp;Treino</a>
+  {# Na tela de login o menu inteiro aparecia e os sete links voltavam para
+     o próprio login, porque o guard de JS redireciona. Oferecer caminho que
+     não existe, e ainda empurrar o formulário para baixo da dobra. #}
+  {% block cabecalho %}
   <nav class="menu" aria-label="Seções do painel">
     <a href="/" {% if titulo == 'Resumo' %}class="ativo"{% endif %}>Resumo</a>
     <a href="/treinos" {% if titulo == 'Treinos' %}class="ativo"{% endif %}>Treinos</a>
@@ -48,7 +52,21 @@
     <a href="/peso" {% if titulo == 'Peso' %}class="ativo"{% endif %}>Peso</a>
   </nav>
   <button type="button" id="btn-sair" class="btn-texto">Sair</button>
+  {% endblock %}
 </header>
+
+<script>
+  // O menu rola de lado no celular, e o item ativo pode nascer fora da
+  // vista — a página abre sem mostrar onde você está. `auto` em vez de
+  // `smooth` de propósito: isto acontece antes de a página ser lida, e uma
+  // animação no carregamento parece defeito.
+  (function () {
+    var ativo = document.querySelector(".menu a.ativo");
+    if (ativo && ativo.scrollIntoView) {
+      ativo.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+    }
+  })();
+</script>
 
 <main class="conteudo" id="conteudo" tabindex="-1">
   <h1>{{ titulo }}</h1>

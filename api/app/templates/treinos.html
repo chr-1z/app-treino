@@ -20,7 +20,14 @@
   const T = window.Treino;
   const esc = T.esc;
   const corpo = document.getElementById("corpo-treinos");
-  const fmt = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  // Só a data. A hora era 19:00 em todas as linhas e não distinguia nada;
+  // quem quer o horário abre o treino.
+  const fmt = (iso) => new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+  // 8220 vira 8.220 e 4307.5 vira 4.307,5: sem separador, comparar duas
+  // linhas exige contar dígito a dígito.
+  const kg = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
   document.getElementById("novo-treino").addEventListener("click", async (ev) => {
     ev.target.disabled = true;
@@ -38,9 +45,13 @@
       // Mesmo sendo tudo número e UUID vindos da API, passa por esc(): a regra
       // do projeto é "nada da API entra no innerHTML cru", e é a regra que
       // sobrevive a um campo novo de texto livre aparecer aqui amanhã.
+      // `data-rotulo` existe para o celular: lá a linha vira bloco e o
+      // cabeçalho da tabela some, então "11" e "4.307,5" ficariam sem dizer
+      // o que são. No desktop o atributo é inerte.
       ? itens.map((t) => `<tr><td>${esc(fmt(t.data))}</td>
-          <td>${esc(t.duracao_min ?? "—")} min</td>
-          <td>${esc(t.series)}</td><td>${esc(t.volume_kg)}</td>
+          <td data-rotulo="Duração">${esc(t.duracao_min ?? "—")} min</td>
+          <td data-rotulo="Séries">${esc(t.series)}</td>
+          <td data-rotulo="Volume">${esc(kg(t.volume_kg))} kg</td>
           <td><a href="/treinos/${encodeURIComponent(t.id)}">abrir</a></td></tr>`).join("")
       : '<tr><td colspan="5" class="vazio">Nenhum treino registrado</td></tr>';
   } catch {

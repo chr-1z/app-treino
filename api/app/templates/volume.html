@@ -20,7 +20,7 @@
 <div id="lista"></div>
 <p id="estado" class="vazio">Carregando...</p>
 
-<h2>Por que o indireto importa</h2>
+<h2 class="secao">Por que o indireto importa</h2>
 <p class="nota">
   Numa divisão de 7 dias com exercício composto todo dia, 12 séries diretas de
   bíceps podem virar 20 efetivas sem aparecer em lugar nenhum — e aí o braço
@@ -72,7 +72,7 @@ async function carregar() {
     document.getElementById("lista").innerHTML = dados.grupos.map((g) => `
       <div class="grupo">
         <div class="grupo-topo">
-          <strong>${esc(g.grupo)}</strong>
+          <strong>${esc(g.grupo_rotulo)}</strong>
           <span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>
         </div>
         <div class="barra-fundo">

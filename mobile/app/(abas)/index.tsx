@@ -20,6 +20,7 @@ import {
   type TreinoResumido,
 } from '../../src/dados/repositorio';
 import { duracaoCurta } from '../../src/dados/calculos';
+import { diaSugerido } from '../../src/dados/plano';
 import { cores, espaco, raio, tipo } from '../../src/tema';
 
 function dataLonga(iso: string): string {
@@ -90,6 +91,25 @@ export default function Treinos() {
                 dica="Cria o treino no aparelho na hora; a sincronização vem depois"
               />
             )}
+
+            {/* Caminho para o plano a partir da tela que abre primeiro. Não
+                virou aba: uma quinta aba passaria da largura da tela, e o
+                plano é consulta, não o lugar onde se registra treino. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ver o plano do dia ${diaSugerido()}`}
+              accessibilityHint="Exercícios do dia e substitutos para cada um"
+              onPress={() => router.push('/plano')}
+              style={({ pressed }) => [e.atalhoPlano, pressed && { opacity: 0.7 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={tipo.corpo}>Plano de hoje</Text>
+                <Text style={[tipo.fraco, { marginTop: 2 }]}>
+                  Dia {diaSugerido()} de 7 · substitutos por exercício
+                </Text>
+              </View>
+              <Text style={e.seta}>›</Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={
@@ -143,4 +163,14 @@ const e = StyleSheet.create({
     borderBottomColor: cores.borda,
   },
   volume: { ...tipo.corpo, color: cores.textoFraco, fontVariant: ['tabular-nums'] },
+  atalhoPlano: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: espaco.md,
+    paddingVertical: espaco.md,
+    paddingHorizontal: espaco.lg,
+    backgroundColor: cores.superficie,
+    borderRadius: raio.md,
+  },
+  seta: { ...tipo.titulo, color: cores.textoFraco },
 });

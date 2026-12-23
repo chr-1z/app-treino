@@ -12,9 +12,12 @@ para volume de carga, mas NÃO para volume de estímulo.
 import pytest
 
 from app.domain.volume import (
+    ALVOS,
     DOSE_MINIMA,
+    NOMES_EXIBIDOS,
     SerieParaVolume,
     calcular_volume,
+    nome_exibido,
     normalizar,
     parse_secundarios,
     sugerir_secundarios,
@@ -215,3 +218,34 @@ class TestSugestao:
 
     def test_exercicio_desconhecido_nasce_vazio_em_vez_de_errado(self):
         assert sugerir_secundarios("Exercício inventado") == ""
+
+    def test_punho_nao_herda_secundario_de_flexao_de_braco(self):
+        # "Flexão de punho" é antebraço isolado, mas casava com a chave
+        # "flexao", que existe para flexão de BRAÇO. O resultado era tríceps
+        # e ombro ganhando indireto de um exercício que não os usa — em todo
+        # dia leve da semana, sem erro nenhum na tela.
+        #
+        # Protege a regra de ordenação do mapa: chave específica antes da
+        # genérica que a contém.
+        assert sugerir_secundarios("Flexão de punho com barra") == ""
+        assert sugerir_secundarios("Extensão de punho") == ""
+        assert "triceps" in sugerir_secundarios("Flexão de braço")
+
+
+class TestNomeExibido:
+    def test_grupo_canonico_volta_acentuado_para_a_tela(self):
+        # A chave é sem acento porque `normalizar` tira acento de propósito.
+        # Sem este mapa a chave vazava para a tela e o painel em português
+        # mostrava "Triceps", "Gluteo" e "Antebraco".
+        assert nome_exibido("triceps") == "Tríceps"
+        assert nome_exibido("gluteo") == "Glúteo"
+        assert nome_exibido("antebraco") == "Antebraço"
+
+    def test_todo_grupo_com_alvo_tem_rotulo_proprio(self):
+        # Alvo cadastrado significa que o grupo aparece na conferência; sem
+        # rótulo ele apareceria sem acento, e só ele.
+        for grupo in ALVOS:
+            assert grupo in NOMES_EXIBIDOS, grupo
+
+    def test_grupo_desconhecido_nao_estoura(self):
+        assert nome_exibido("core") == "Core"
