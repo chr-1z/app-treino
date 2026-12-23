@@ -6,7 +6,7 @@
   prescrição: é a base contra a qual o treino realizado é comparado.
 </p>
 
-<h2>Conferência do volume</h2>
+<h2 class="secao">Conferência do volume</h2>
 <p class="nota">
   Séries efetivas que o plano produz por grupo, pela mesma conta aplicada ao
   treino real. Glúteo e ombro aparecem com poucas séries dirigidas a eles e
@@ -14,7 +14,7 @@
 </p>
 <div id="conferencia"></div>
 
-<h2>Os sete dias</h2>
+<h2 class="secao">Os sete dias</h2>
 <div id="dias"></div>
 <p id="estado" class="vazio">Carregando...</p>
 {% endblock %}
@@ -32,6 +32,21 @@ const ROTULO = {
   abaixo_da_dose_minima: "abaixo da dose mínima",
   acima_do_teto: "acima do teto sem evidência",
 };
+
+// <details> nativo em vez de menu próprio: abre no teclado, já tem estado
+// aberto/fechado acessível e não precisa de JS para alternar. A lista é só
+// oferta — a troca não é aplicada aqui.
+function alternativas(e) {
+  if (!e.alternativas || !e.alternativas.length) return "";
+  const itens = e.alternativas.map((a) => `
+    <li><span class="alt-nome">${esc(a.nome)}</span>
+      ${a.motivo ? `<span class="nota">${esc(a.motivo)}</span>` : ""}</li>`).join("");
+  const n = e.alternativas.length;
+  return `<details class="alts">
+    <summary>${n} ${n === 1 ? "substituto" : "substitutos"}</summary>
+    <ul>${itens}</ul>
+  </details>`;
+}
 
 (async () => {
   try {
@@ -67,7 +82,8 @@ const ROTULO = {
             ${d.exercicios.map((e) => `
               <tr>
                 <td>${esc(e.exercicio)}
-                  ${e.observacao ? `<div class="nota">${esc(e.observacao)}</div>` : ""}</td>
+                  ${e.observacao ? `<div class="nota">${esc(e.observacao)}</div>` : ""}
+                  ${alternativas(e)}</td>
                 <td>${esc(e.grupo)}</td>
                 <td>${esc(e.series)}</td>
                 <td>${esc(e.rep_min)}–${esc(e.rep_max)}</td>

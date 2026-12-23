@@ -1,4 +1,8 @@
 {% extends "base.html" %}
+
+{# Sem menu nem botão de sair: nada deles leva a lugar nenhum antes de entrar. #}
+{% block cabecalho %}{% endblock %}
+
 {% block conteudo %}
 <form id="form-login" class="cartao cartao-estreito" autocomplete="on">
   <label for="email">E-mail</label>

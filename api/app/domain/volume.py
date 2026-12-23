@@ -251,6 +251,14 @@ def calcular_volume(series: list[SerieParaVolume]) -> list[VolumeDoGrupo]:
 # catálogo. O dono pode sobrescrever por exercício; isto é só um ponto de
 # partida melhor que vazio.
 SECUNDARIOS_SUGERIDOS: dict[str, str] = {
+    # A ORDEM IMPORTA: o casamento é por substring e o primeiro que casa
+    # vence. Chave específica vem antes da genérica que a contém.
+    #
+    # "Flexão de punho" casava com "flexao" — que existe para FLEXÃO DE BRAÇO
+    # — e o exercício de antebraço somava tríceps e ombro que ele não usa.
+    # Inflava o indireto dos dois grupos no plano inteiro, sem erro nenhum.
+    # Punho isolado não tem secundário: é por isso que vem primeiro e vazio.
+    "punho": "",
     # Puxadas carregam o bíceps e a pegada.
     "puxada": "biceps:0.5;antebraco:0.5",
     "pulldown": "biceps:0.5;antebraco:0.5",

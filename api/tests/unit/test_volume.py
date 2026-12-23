@@ -215,3 +215,15 @@ class TestSugestao:
 
     def test_exercicio_desconhecido_nasce_vazio_em_vez_de_errado(self):
         assert sugerir_secundarios("Exercício inventado") == ""
+
+    def test_punho_nao_herda_secundario_de_flexao_de_braco(self):
+        # "Flexão de punho" é antebraço isolado, mas casava com a chave
+        # "flexao", que existe para flexão de BRAÇO. O resultado era tríceps
+        # e ombro ganhando indireto de um exercício que não os usa — em todo
+        # dia leve da semana, sem erro nenhum na tela.
+        #
+        # Protege a regra de ordenação do mapa: chave específica antes da
+        # genérica que a contém.
+        assert sugerir_secundarios("Flexão de punho com barra") == ""
+        assert sugerir_secundarios("Extensão de punho") == ""
+        assert "triceps" in sugerir_secundarios("Flexão de braço")

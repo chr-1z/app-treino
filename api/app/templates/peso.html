@@ -47,11 +47,11 @@
 <!-- Mesma abordagem da página de evolução: SVG na mão. A linha é a média
      móvel e os pontos são a pesagem crua, para ficar visível que a
      suavização não escondeu nenhum dado. -->
-<svg id="grafico" class="grafico" viewBox="0 0 640 272" role="img"
+<svg id="grafico" class="grafico grafico-peso" role="img"
      aria-label="Peso corporal e média móvel de 7 dias no período"></svg>
 <p id="estado-grafico" class="vazio">Carregando...</p>
 
-<h2>Pesagens</h2>
+<h2 class="secao">Pesagens</h2>
 <div class="rolagem">
 <table class="tabela">
   <caption class="rotulo">Mais recentes primeiro</caption>
@@ -86,7 +86,14 @@ function desenhar(bruto, media) {
   if (!media.length) { estado.hidden = false; estado.textContent = "Sem pesagens no período."; return; }
   estado.hidden = true;
 
-  const L = 40, T = 10, A = 600, H = 220;
+  // O viewBox é montado na largura REAL do elemento, e não numa largura fixa
+  // esticada por CSS. Com viewBox fixo o texto escala junto: o mesmo rótulo
+  // saía a ~21px no desktop e a ~9px no celular — maior que o número da
+  // métrica num caso, ilegível no outro. Escala 1 resolve na origem.
+  const LARGURA = Math.max(Math.round(svg.getBoundingClientRect().width) || 640, 300);
+  const L = 40, T = 10, H = 220;
+  const A = LARGURA - L - 12;
+  svg.setAttribute("viewBox", `0 0 ${LARGURA} ${T + H + 42}`);
   const valores = bruto.concat(media).map((p) => p.valor).filter((v) => v !== null);
   const min = Math.min(...valores), max = Math.max(...valores);
   // Faixa mínima de 1 kg: sem ela, uma semana estável vira uma linha
@@ -103,7 +110,7 @@ function desenhar(bruto, media) {
   svg.insertAdjacentHTML("beforeend",
     `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/>` +
     bruto.map((p, i) => p.valor === null ? "" :
-      `<circle cx="${px(i, bruto.length)}" cy="${py(p.valor)}" r="2.5" opacity="0.5">` +
+      `<circle cx="${px(i, bruto.length)}" cy="${py(p.valor)}" r="3">` +
       `<title>${window.Treino.esc(p.dia)}: ${window.Treino.esc(p.valor)} kg</title></circle>`).join("") +
     `<text x="4" y="${T + 10}" class="eixo">${max.toFixed(1)}</text>` +
     `<text x="4" y="${T + H}" class="eixo">${min.toFixed(1)}</text>` +

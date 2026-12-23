@@ -79,3 +79,26 @@ def test_pagina_do_plano_consome_os_campos_que_a_api_devolve(client: Any) -> Non
     html = client.get("/plano").text
     for campo in ("d.exercicios", "g.series_efetivas", "g.alvo_min", "e.rep_min"):
         assert campo in html
+
+
+def test_endpoint_traz_slug_e_alternativas_em_todo_exercicio(client: Any) -> None:
+    """Trava o contrato da troca.
+
+    A tela monta o botão de substituição a partir de `slug` e
+    `alternativas`. Campo renomeado aqui não dá 404 nem erro no console:
+    o botão simplesmente some, e o recurso desaparece sem aviso. Já
+    aconteceu neste projeto com `valor`/`value` nos recordes.
+    """
+    corpo = client.get("/v1/stats/plan").json()
+
+    slugs = []
+    for dia in corpo["dias"]:
+        for exercicio in dia["exercicios"]:
+            assert exercicio["slug"], dia["numero"]
+            assert exercicio["alternativas"], exercicio["slug"]
+            for alternativa in exercicio["alternativas"]:
+                assert alternativa["nome"]
+                assert "motivo" in alternativa
+            slugs.append(exercicio["slug"])
+
+    assert len(slugs) == len(set(slugs)), "slug repetido faria uma escolha sobrescrever a outra"

@@ -117,13 +117,27 @@ class VolumeSemanalOut(BaseModel):
     grupos: list[VolumeGrupoOut]
 
 
+class AlternativaOut(BaseModel):
+    nome: str
+    motivo: str
+
+
 class ExercicioPlanoOut(BaseModel):
+    """Um slot do plano: o exercício padrão mais o que pode ocupar o lugar dele.
+
+    `slug` identifica o SLOT, não o exercício. É ele que a escolha do dono
+    referencia, por isso vai no corpo mesmo sendo dado interno: sem ele a
+    troca não tem onde se ancorar.
+    """
+
+    slug: str
     grupo: str
     exercicio: str
     series: int
     rep_min: int
     rep_max: int
     observacao: str
+    alternativas: list[AlternativaOut]
 
 
 class DiaPlanoOut(BaseModel):

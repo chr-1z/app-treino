@@ -24,7 +24,7 @@
   </div>
 </div>
 
-<svg id="grafico" class="grafico" viewBox="0 0 640 240" role="img"
+<svg id="grafico" class="grafico" role="img"
      aria-label="Evolução de carga no período selecionado"></svg>
 <p id="estado-grafico" class="vazio">Carregando...</p>
 {% endblock %}
@@ -48,7 +48,12 @@ function desenhar(pontos) {
   }
   estado.hidden = true;
 
-  const L = 44, T = 14, A = 580, H = 190;
+  // Mesma razão da página de peso: viewBox na largura real do elemento, para
+  // o texto do eixo não escalar junto com o desenho.
+  const LARGURA = Math.max(Math.round(svg.getBoundingClientRect().width) || 640, 300);
+  const L = 44, T = 14, H = 190;
+  const A = LARGURA - L - 12;
+  svg.setAttribute("viewBox", `0 0 ${LARGURA} ${T + H + 40}`);
   const ys = pontos.map((p) => p.valor);
   const min = Math.min(...ys), max = Math.max(...ys);
   // Faixa mínima proporcional à carga: 2,5 kg de variação em 100 kg é troca

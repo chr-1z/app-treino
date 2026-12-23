@@ -58,7 +58,7 @@
           <article class="cartao">
             <h2>${esc(e.nome)}</h2>
             <p class="nota">${esc(e.grupo_muscular)} ${e.equipamento ? "· " + esc(e.equipamento) : ""}</p>
-            ${e.gif_asset ? `<img class="gif" src="/static/gifs/${encodeURIComponent(e.gif_asset)}" alt="Execução de ${esc(e.nome)}" loading="lazy">` : ""}
+            ${e.gif_asset ? `<img class="gif" src="/static/gifs/${encodeURIComponent(e.gif_asset)}" alt="Execução de ${esc(e.nome)}" loading="lazy" onerror="this.remove()">` : ""}
             ${e.video_url && navigator.onLine
                 ? `<a class="btn-video" href="${esc(e.video_url)}" target="_blank" rel="noopener">Vídeo</a>`
                 : `<span class="btn-video desativado" title="Disponível apenas com internet">Vídeo</span>`}
