@@ -27,16 +27,23 @@ from app.domain.metrics import (
     series_por_periodo,
     volume,
 )
+from app.domain.plano import DIVISAO_A, volume_efetivo_planejado
 from app.domain.records import detectar_prs
+from app.domain.volume import SerieParaVolume, calcular_volume
 from app.models.entities import BodyWeight, Exercise, HealthMetric, SetLog, UserAccount
 from app.schemas.stats import (
     BodyWeightOut,
+    DiaPlanoOut,
+    ExercicioPlanoOut,
     HealthMetricsOut,
+    PlanoOut,
     PontoSerie,
     ProgressOut,
     RecordeOut,
     RecordesDoExercicioOut,
     RecordesOut,
+    VolumeGrupoOut,
+    VolumeSemanalOut,
 )
 from app.security import get_current_user
 
@@ -321,4 +328,130 @@ def metricas_de_saude(
         # Total só faz sentido para o que é acumulável: somar bpm não
         # significa nada.
         total=(round(sum(valores), 2) if valores and _AGREGACAO[metric_type] == "sum" else None),
+    )
+
+
+@router.get(
+    "/weekly-volume",
+    response_model=VolumeSemanalOut,
+    summary="Séries por grupo muscular, direto e indireto",
+)
+def volume_semanal(
+    days: int = Query(default=7, description="Janela em dias; 7 é a semana"),
+    db: Session = Depends(get_db),
+    usuario: UserAccount = Depends(get_current_user),
+) -> VolumeSemanalOut:
+    """Quantas séries cada grupo recebeu, somando o que não é dirigido a ele.
+
+    O volume INDIRETO é o ponto. Numa divisão de 7 dias com exercício
+    composto todo dia, o bíceps e o tríceps recebem muito mais do que a
+    planilha mostra, e sem esta conta o excesso só aparece quando o progresso
+    para em tudo ao mesmo tempo.
+
+    A agregação final é feita em Python, não em SQL, e isso é deliberado: os
+    fatores de contribuição moram num campo de texto do exercício, e
+    interpretá-lo em SQL seria pior em toda dimensão. O custo é baixo porque
+    a janela é de uma semana — algumas dezenas de linhas, não a tabela.
+    """
+    janela = max(1, min(days, 90))
+    corte = datetime.now(UTC) - timedelta(days=janela)
+
+    # Um JOIN só, com os campos que a conta precisa. Sem isto seria uma
+    # consulta por série para descobrir o grupo do exercício.
+    linhas = db.execute(
+        select(
+            Exercise.name,
+            Exercise.muscle_group,
+            Exercise.secondary_muscles,
+            SetLog.is_warmup,
+        )
+        .join(Exercise, Exercise.id == SetLog.exercise_id)
+        .where(
+            SetLog.user_id == usuario.id,
+            SetLog.deleted_at.is_(None),
+            SetLog.performed_at >= corte,
+        )
+    ).all()
+
+    series = [
+        SerieParaVolume(
+            exercicio=nome,
+            grupo_primario=grupo,
+            secundarios=secundarios or "",
+            is_warmup=bool(aquecimento),
+        )
+        for nome, grupo, secundarios, aquecimento in linhas
+    ]
+
+    grupos = calcular_volume(series)
+    hoje = _hoje_utc()
+
+    return VolumeSemanalOut(
+        dias=janela,
+        inicio=corte.date(),
+        fim=hoje,
+        total_series=round(sum(g.series_diretas for g in grupos), 1),
+        grupos=[
+            VolumeGrupoOut(
+                grupo=g.grupo,
+                series_diretas=g.series_diretas,
+                series_indiretas=g.series_indiretas,
+                series_efetivas=g.series_efetivas,
+                alvo_min=g.alvo_min,
+                alvo_max=g.alvo_max,
+                situacao=g.situacao,
+                exercicios=sorted(g.exercicios),
+            )
+            for g in grupos
+        ],
+    )
+
+
+@router.get("/plan", response_model=PlanoOut, summary="Divisão de referência de 7 dias")
+def plano_de_referencia() -> PlanoOut:
+    """A divisão proposta pelo levantamento de evidência, com a conferência.
+
+    Sem autenticação de propósito: é conteúdo de referência, igual para
+    qualquer um, e não toca dado de ninguém.
+
+    A conferência usa a MESMA função que calcula o volume do treino
+    realizado. Plano e acompanhamento divergirem por usarem contas
+    diferentes seria a repetição de um erro que este projeto já pagou.
+    """
+    grupos = volume_efetivo_planejado()
+    return PlanoOut(
+        dias=[
+            DiaPlanoOut(
+                numero=d.numero,
+                nome=d.nome,
+                tipo=d.tipo,
+                total_series=d.total_series,
+                exercicios=[
+                    ExercicioPlanoOut(
+                        grupo=e.grupo,
+                        exercicio=e.exercicio,
+                        series=e.series,
+                        rep_min=e.rep_min,
+                        rep_max=e.rep_max,
+                        observacao=e.observacao,
+                    )
+                    for e in d.exercicios
+                ],
+            )
+            for d in DIVISAO_A
+        ],
+        total_series=sum(d.total_series for d in DIVISAO_A),
+        conferencia=[
+            VolumeGrupoOut(
+                grupo=g.grupo,
+                series_diretas=g.series_diretas,
+                series_indiretas=g.series_indiretas,
+                series_efetivas=g.series_efetivas,
+                alvo_min=g.alvo_min,
+                alvo_max=g.alvo_max,
+                situacao=g.situacao,
+                exercicios=sorted(g.exercicios),
+            )
+            for g in grupos
+        ],
     )

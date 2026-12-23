@@ -106,6 +106,11 @@ class Exercise(SyncMixin, Base):
     # Botão "Vídeo", ativo apenas quando há internet.
     video_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Músculos que o exercício carrega sem ser o alvo, no formato
+    # "biceps:0.5;antebraco:0.5". É o que permite calcular volume EFETIVO:
+    # numa divisão de 7 dias, o braço recebe muito mais estímulo do que a
+    # planilha mostra, e sem isto o excesso é invisível.
+    secondary_muscles: Mapped[str] = mapped_column(String(200), nullable=False, default="")
 
     sets: Mapped[list["SetLog"]] = relationship(back_populates="exercise")
 
@@ -146,6 +151,17 @@ class SetLog(SyncMixin, Base):
     weight_kg: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
     reps: Mapped[int] = mapped_column(Integer, nullable=False)
     rpe: Mapped[Decimal | None] = mapped_column(Numeric(3, 1), nullable=True)
+    # Repetições que ainda dariam para fazer antes da falha. Campo separado
+    # do RPE de propósito: converter de cabeça (RIR = 10 - RPE) no meio da
+    # série é fonte de erro, e a proximidade da falha é a variável que
+    # governa o estímulo.
+    rir: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Amplitude usada. Duas séries idênticas no papel são estímulos
+    # diferentes conforme onde a carga age: a vantagem da amplitude alongada
+    # é o achado mais replicado da literatura de seleção de exercício.
+    rom_tipo: Mapped[str] = mapped_column(String(24), nullable=False, default="completa")
+    # Parciais feitas DEPOIS da falha, contadas à parte para não poluir reps.
+    parciais_extra: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rest_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_warmup: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

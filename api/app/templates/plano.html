@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block conteudo %}
+
+<p class="vazio">
+  Divisão de referência proposta pelo levantamento de evidência. Não é
+  prescrição: é a base contra a qual o treino realizado é comparado.
+</p>
+
+<h2>Conferência do volume</h2>
+<p class="nota">
+  Séries efetivas que o plano produz por grupo, pela mesma conta aplicada ao
+  treino real. Glúteo e ombro aparecem com poucas séries dirigidas a eles e
+  chegam ao alvo pelo indireto — é intencional.
+</p>
+<div id="conferencia"></div>
+
+<h2>Os sete dias</h2>
+<div id="dias"></div>
+<p id="estado" class="vazio">Carregando...</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const T = window.Treino;
+const esc = T.esc;
+const estado = document.getElementById("estado");
+
+const ROTULO = {
+  dentro_do_alvo: "dentro do alvo",
+  acima_do_alvo: "acima do alvo",
+  abaixo_do_alvo: "abaixo do alvo",
+  abaixo_da_dose_minima: "abaixo da dose mínima",
+  acima_do_teto: "acima do teto sem evidência",
+};
+
+(async () => {
+  try {
+    // O plano é conteúdo de referência e não exige autenticação, mas passa
+    // pelo mesmo helper para o prefixo /v1 continuar num lugar só.
+    const r = await T.api("/stats/plan");
+    if (!r.ok) throw new Error();
+    const dados = await r.json();
+    estado.hidden = true;
+
+    document.getElementById("conferencia").innerHTML = dados.conferencia
+      .map((g) => `
+        <div class="linha-conf">
+          <span class="conf-grupo">${esc(g.grupo)}</span>
+          <span class="conf-num">${esc(g.series_diretas)} + ${esc(g.series_indiretas)} =
+            <b>${esc(g.series_efetivas)}</b></span>
+          <span class="conf-alvo">alvo ${esc(g.alvo_min)}–${esc(g.alvo_max)}</span>
+          <span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>
+        </div>`).join("");
+
+    document.getElementById("dias").innerHTML = dados.dias.map((d) => `
+      <section class="dia">
+        <div class="dia-topo">
+          <h3>Dia ${esc(d.numero)} · ${esc(d.nome)}</h3>
+          <span class="nota">${esc(d.tipo)} · ${esc(d.total_series)} séries</span>
+        </div>
+        <table class="tabela">
+          <thead><tr>
+            <th scope="col">Exercício</th><th scope="col">Grupo</th>
+            <th scope="col">Séries</th><th scope="col">Reps</th>
+          </tr></thead>
+          <tbody>
+            ${d.exercicios.map((e) => `
+              <tr>
+                <td>${esc(e.exercicio)}
+                  ${e.observacao ? `<div class="nota">${esc(e.observacao)}</div>` : ""}</td>
+                <td>${esc(e.grupo)}</td>
+                <td>${esc(e.series)}</td>
+                <td>${esc(e.rep_min)}–${esc(e.rep_max)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </section>`).join("");
+  } catch {
+    estado.hidden = false;
+    estado.textContent = "Não foi possível carregar o plano agora.";
+  }
+})();
+</script>
+{% endblock %}

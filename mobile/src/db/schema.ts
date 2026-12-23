@@ -144,6 +144,25 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS ix_bodyweight_updated ON body_weight (updated_at);
   CREATE INDEX IF NOT EXISTS ix_health_updated     ON health_metric (updated_at);
   `,
+
+  // ---- Migração 2: RIR, amplitude e músculos secundários ----
+  //
+  // Entrada NOVA no array, nunca edição da anterior: um aparelho que já
+  // rodou a migração 1 não a executa de novo, então corrigir lá em cima não
+  // chegaria nele.
+  //
+  // Espelha a migração b1c2d3e4f5a6 do servidor. Os quatro campos precisam
+  // existir nos dois lados com o MESMO nome, senão o pull monta um INSERT
+  // com coluna que o SQLite não tem e derruba a transação do lote inteiro —
+  // o mesmo modo de falha do user_id.
+  `
+  -- RIR é nullable: as séries já registradas não têm esse dado, e inventar
+  -- um valor seria pior que a ausência dele.
+  ALTER TABLE set_log ADD COLUMN rir INTEGER;
+  ALTER TABLE set_log ADD COLUMN rom_tipo TEXT NOT NULL DEFAULT 'completa';
+  ALTER TABLE set_log ADD COLUMN parciais_extra INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE exercise ADD COLUMN secondary_muscles TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 /** Ordem de aplicação no pull: respeita as chaves estrangeiras. */

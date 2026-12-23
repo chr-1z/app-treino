@@ -29,6 +29,7 @@ function serie(parcial: Partial<SerieRegistrada>): SerieRegistrada {
     weight_kg: 100,
     reps: 5,
     rpe: null,
+    rir: null,
     is_warmup: 0,
     performed_at: '2026-12-01T10:00:00.000Z',
     ...parcial,

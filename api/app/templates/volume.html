@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block conteudo %}
+
+<form id="filtros" class="filtros">
+  <label>Janela
+    <select id="janela" name="janela">
+      <option value="7" selected>7 dias</option>
+      <option value="14">14 dias</option>
+      <option value="28">28 dias</option>
+    </select>
+  </label>
+</form>
+
+<p class="vazio">
+  A barra cheia é o trabalho dirigido ao músculo. A parte clara é o que ele
+  recebe de outros exercícios — puxada carrega o bíceps, pressão carrega o
+  tríceps. A faixa marcada é o alvo em déficit calórico.
+</p>
+
+<div id="lista"></div>
+<p id="estado" class="vazio">Carregando...</p>
+
+<h2>Por que o indireto importa</h2>
+<p class="nota">
+  Numa divisão de 7 dias com exercício composto todo dia, 12 séries diretas de
+  bíceps podem virar 20 efetivas sem aparecer em lugar nenhum — e aí o braço
+  vira o gargalo de recuperação do resto do programa.
+  Não existe método validado de contagem indireta: os fatores vêm do cadastro
+  de cada exercício e são convenção, não medida. Servem para tornar o excesso
+  visível, não para dar um número exato.
+</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const T = window.Treino;
+const esc = T.esc;
+const estado = document.getElementById("estado");
+
+const ROTULO = {
+  dentro_do_alvo: "dentro do alvo",
+  acima_do_alvo: "acima do alvo",
+  abaixo_do_alvo: "abaixo do alvo",
+  abaixo_da_dose_minima: "abaixo da dose mínima",
+  acima_do_teto: "acima do teto sem evidência",
+};
+
+async function carregar() {
+  const dias = document.getElementById("janela").value;
+  estado.hidden = false;
+  estado.textContent = "Carregando...";
+  try {
+    const r = await T.api(`/stats/weekly-volume?days=${dias}`);
+    if (!r.ok) throw new Error();
+    const dados = await r.json();
+
+    if (!dados.grupos.length) {
+      document.getElementById("lista").innerHTML = "";
+      estado.textContent = "Nenhuma série registrada nesta janela.";
+      return;
+    }
+    estado.hidden = true;
+
+    // A escala é comum a todos os grupos para as barras serem comparáveis
+    // entre si; normalizar por grupo faria 4 séries parecerem 20.
+    const maximo = Math.max(
+      ...dados.grupos.map((g) => Math.max(g.series_efetivas, g.alvo_max)),
+      1
+    );
+    const pct = (v) => (v / maximo) * 100;
+
+    document.getElementById("lista").innerHTML = dados.grupos.map((g) => `
+      <div class="grupo">
+        <div class="grupo-topo">
+          <strong>${esc(g.grupo)}</strong>
+          <span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>
+        </div>
+        <div class="barra-fundo">
+          ${g.alvo_max ? `<span class="faixa-alvo" style="left:${pct(g.alvo_min)}%;width:${pct(g.alvo_max - g.alvo_min)}%"></span>` : ""}
+          <span class="barra-direta" style="width:${pct(g.series_diretas)}%"></span>
+          <span class="barra-indireta" style="left:${pct(g.series_diretas)}%;width:${pct(g.series_indiretas)}%"></span>
+        </div>
+        <div class="grupo-rodape">
+          <span>${esc(g.series_diretas)} diretas${g.series_indiretas ? ` + ${esc(g.series_indiretas)} indiretas = <b>${esc(g.series_efetivas)}</b>` : ""}</span>
+          <span>${g.alvo_max ? `alvo ${esc(g.alvo_min)}–${esc(g.alvo_max)}` : "sem alvo"}</span>
+        </div>
+        <div class="nota">${esc(g.exercicios.join(" · ")) || "—"}</div>
+      </div>`).join("");
+  } catch {
+    document.getElementById("lista").innerHTML = "";
+    estado.hidden = false;
+    estado.textContent = "Não foi possível carregar agora.";
+  }
+}
+
+document.getElementById("filtros").addEventListener("change", carregar);
+carregar();
+</script>
+{% endblock %}

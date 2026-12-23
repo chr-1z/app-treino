@@ -90,3 +90,53 @@ class HealthMetricsOut(BaseModel):
     pontos: list[PontoSerie] = Field(default_factory=list)
     media: float | None = None
     total: float | None = None
+
+
+class VolumeGrupoOut(BaseModel):
+    """Volume semanal de um grupo muscular, direto e indireto separados."""
+
+    grupo: str
+    series_diretas: float
+    series_indiretas: float
+    series_efetivas: float
+    alvo_min: int
+    alvo_max: int
+    # "dentro_do_alvo", "acima_do_alvo", "abaixo_do_alvo",
+    # "abaixo_da_dose_minima" ou "acima_do_teto".
+    situacao: str
+    exercicios: list[str]
+
+
+class VolumeSemanalOut(BaseModel):
+    """Resposta de /v1/stats/weekly-volume."""
+
+    dias: int
+    inicio: date
+    fim: date
+    total_series: float
+    grupos: list[VolumeGrupoOut]
+
+
+class ExercicioPlanoOut(BaseModel):
+    grupo: str
+    exercicio: str
+    series: int
+    rep_min: int
+    rep_max: int
+    observacao: str
+
+
+class DiaPlanoOut(BaseModel):
+    numero: int
+    nome: str
+    tipo: str
+    total_series: int
+    exercicios: list[ExercicioPlanoOut]
+
+
+class PlanoOut(BaseModel):
+    """A divisão de referência mais a conferência do volume que ela produz."""
+
+    dias: list[DiaPlanoOut]
+    total_series: int
+    conferencia: list[VolumeGrupoOut]

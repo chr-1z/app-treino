@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-PAGINAS = ["/", "/login", "/treinos", "/exercicios", "/evolucao", "/peso"]
+PAGINAS = ["/", "/login", "/treinos", "/exercicios", "/evolucao", "/peso", "/volume", "/plano"]
 
 
 @pytest.mark.parametrize("caminho", PAGINAS)
@@ -86,7 +86,9 @@ def test_texto_do_usuario_e_escapado_antes_do_innerhtml(client: Any) -> None:
 
 # Algumas páginas usam o atalho `const esc = T.esc`; o que importa é que o
 # dado da API passe por esc(), não como a função foi apelidada.
-@pytest.mark.parametrize("caminho", ["/", "/evolucao", "/peso", "/exercicios", "/treinos"])
+@pytest.mark.parametrize(
+    "caminho", ["/", "/evolucao", "/peso", "/volume", "/exercicios", "/treinos"]
+)
 def test_pagina_escapa_o_que_vem_da_api(client: Any, caminho: str) -> None:
     html = client.get(caminho).text
     assert "esc(" in html
