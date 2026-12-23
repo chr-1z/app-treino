@@ -72,7 +72,7 @@ async function carregar() {
     document.getElementById("lista").innerHTML = dados.grupos.map((g) => `
       <div class="grupo">
         <div class="grupo-topo">
-          <strong>${esc(g.grupo)}</strong>
+          <strong>${esc(g.grupo_rotulo)}</strong>
           <span class="situacao ${esc(g.situacao)}">${esc(ROTULO[g.situacao] || g.situacao)}</span>
         </div>
         <div class="barra-fundo">

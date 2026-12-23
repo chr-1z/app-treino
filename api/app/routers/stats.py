@@ -30,7 +30,7 @@ from app.domain.metrics import (
 )
 from app.domain.plano import DIVISAO_A, volume_efetivo_planejado
 from app.domain.records import detectar_prs
-from app.domain.volume import SerieParaVolume, calcular_volume
+from app.domain.volume import SerieParaVolume, calcular_volume, nome_exibido
 from app.models.entities import BodyWeight, Exercise, HealthMetric, SetLog, UserAccount
 from app.schemas.stats import (
     AlternativaOut,
@@ -396,6 +396,7 @@ def volume_semanal(
         grupos=[
             VolumeGrupoOut(
                 grupo=g.grupo,
+                grupo_rotulo=nome_exibido(g.grupo),
                 series_diretas=g.series_diretas,
                 series_indiretas=g.series_indiretas,
                 series_efetivas=g.series_efetivas,
@@ -451,6 +452,7 @@ def plano_de_referencia() -> PlanoOut:
         conferencia=[
             VolumeGrupoOut(
                 grupo=g.grupo,
+                grupo_rotulo=nome_exibido(g.grupo),
                 series_diretas=g.series_diretas,
                 series_indiretas=g.series_indiretas,
                 series_efetivas=g.series_efetivas,

@@ -133,6 +133,32 @@ SINONIMOS: dict[str, str] = {
 }
 
 
+# Nome de exibição por grupo canônico.
+#
+# A chave é sem acento DE PROPÓSITO: ela vem de `normalizar`, que tira acento
+# para "Bíceps", "biceps" e "BICEPS" caírem no mesmo balde. Mas a chave
+# vazava para a tela, e um painel inteiro em português mostrava "Triceps",
+# "Gluteo" e "Antebraco". Separar a chave do rótulo resolve sem mexer na
+# normalização, que precisa continuar sem acento.
+NOMES_EXIBIDOS: dict[str, str] = {
+    "biceps": "Bíceps",
+    "triceps": "Tríceps",
+    "gluteo": "Glúteo",
+    "antebraco": "Antebraço",
+    "quadriceps": "Quadríceps",
+    "ombro": "Ombro",
+    "peito": "Peito",
+    "costas": "Costas",
+    "posterior": "Posterior",
+    "panturrilha": "Panturrilha",
+}
+
+
+def nome_exibido(grupo: str) -> str:
+    """Rótulo do grupo para a tela. Grupo não cadastrado volta capitalizado."""
+    return NOMES_EXIBIDOS.get(grupo, grupo.capitalize())
+
+
 def normalizar(grupo: str) -> str:
     """Grupo muscular em forma canônica.
 

@@ -60,7 +60,17 @@ function desenhar(pontos) {
   // de anilha, não progresso, mas numa escala ajustada ao dado vira uma serra
   // de ponta a ponta. 5% do maior valor é o piso que mantém a leitura honesta.
   const faixa = Math.max(max - min, max * 0.05, 1);
-  const px = (i) => L + (pontos.length === 1 ? A / 2 : (i * A) / (pontos.length - 1));
+  // O eixo é TEMPORAL, não por índice.
+  //
+  // Espaçar por índice desenha dois treinos com 2 dias de intervalo na mesma
+  // distância de dois com 15 — e a pergunta deste gráfico é exatamente
+  // "subiu quanto em quanto tempo". A versão por índice respondia só metade
+  // dela, e respondia a outra metade errado, sem nada na tela denunciando.
+  const emDias = (dia) => Date.parse(String(dia) + "T00:00:00Z");
+  const t0 = emDias(pontos[0].dia);
+  const periodo = Math.max(emDias(pontos[pontos.length - 1].dia) - t0, 1);
+  const px = (i) =>
+    pontos.length === 1 ? L + A / 2 : L + ((emDias(pontos[i].dia) - t0) / periodo) * A;
   const py = (v) => T + H - ((v - min) / faixa) * H;
   const d = pontos.map((p, i) => `${i ? "L" : "M"}${px(i)},${py(p.valor)}`).join(" ");
   const ultimo = pontos[pontos.length - 1];

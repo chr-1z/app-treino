@@ -12,9 +12,12 @@ para volume de carga, mas NÃO para volume de estímulo.
 import pytest
 
 from app.domain.volume import (
+    ALVOS,
     DOSE_MINIMA,
+    NOMES_EXIBIDOS,
     SerieParaVolume,
     calcular_volume,
+    nome_exibido,
     normalizar,
     parse_secundarios,
     sugerir_secundarios,
@@ -227,3 +230,22 @@ class TestSugestao:
         assert sugerir_secundarios("Flexão de punho com barra") == ""
         assert sugerir_secundarios("Extensão de punho") == ""
         assert "triceps" in sugerir_secundarios("Flexão de braço")
+
+
+class TestNomeExibido:
+    def test_grupo_canonico_volta_acentuado_para_a_tela(self):
+        # A chave é sem acento porque `normalizar` tira acento de propósito.
+        # Sem este mapa a chave vazava para a tela e o painel em português
+        # mostrava "Triceps", "Gluteo" e "Antebraco".
+        assert nome_exibido("triceps") == "Tríceps"
+        assert nome_exibido("gluteo") == "Glúteo"
+        assert nome_exibido("antebraco") == "Antebraço"
+
+    def test_todo_grupo_com_alvo_tem_rotulo_proprio(self):
+        # Alvo cadastrado significa que o grupo aparece na conferência; sem
+        # rótulo ele apareceria sem acento, e só ele.
+        for grupo in ALVOS:
+            assert grupo in NOMES_EXIBIDOS, grupo
+
+    def test_grupo_desconhecido_nao_estoura(self):
+        assert nome_exibido("core") == "Core"

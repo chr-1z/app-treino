@@ -189,6 +189,9 @@ button, .btn, .btn-video, .btn-texto {
   color: var(--suave); text-align: left;
 }
 .cartoes .numero { font-size: 1.5rem; }
+/* Uma métrica só não precisa de 880px. A grade de `auto-fit` dava a linha
+   inteira ao único filho, e sobrava um cartão 95% vazio na /evolucao. */
+.cartoes:has(> :only-child) { grid-template-columns: minmax(180px, 260px); }
 /* Peso e data não precisam de uma linha inteira num monitor; no celular a
    regra de @media devolve a largura total. */
 /* Só a partir do tablet: no celular a regra de @media devolve a linha
@@ -314,7 +317,8 @@ button, .btn, .btn-video, .btn-texto {
 .grupo { padding: .9rem 0; border-bottom: 1px solid var(--borda); }
 .grupo:last-child { border-bottom: 0; }
 .grupo-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; }
-.grupo-topo strong { text-transform: capitalize; }
+/* Sem `capitalize`: o rótulo já vem pronto e acentuado da API, e a
+   regra estragaria qualquer nome de mais de uma palavra. */
 
 .barra-fundo {
   position: relative; height: 18px; margin: .45rem 0 .35rem;
@@ -347,7 +351,7 @@ button, .btn, .btn-video, .btn-texto {
   border-bottom: 1px solid var(--borda); font-size: .9rem;
 }
 .linha-conf:last-child { border-bottom: 0; }
-.conf-grupo { text-transform: capitalize; }
+
 .conf-num, .conf-alvo { font-variant-numeric: tabular-nums; color: var(--suave); }
 .dia { margin: 1.5rem 0; }
 .dia-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }

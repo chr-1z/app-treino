@@ -57,7 +57,23 @@ export interface Plano {
 }
 
 const CHAVE_CACHE = 'plano_referencia';
-const TIMEOUT_MS = 8000;
+
+// Os mesmos números do cliente de sincronização, e pelo mesmo motivo: o
+// Render Free leva cerca de 1 min para sair da hibernação. Um limite de 8 s
+// desistia antes de o servidor sequer responder, e a tela dizia "conecte-se
+// uma vez" para quem estava conectado.
+const TIMEOUT_ACORDAR_MS = 90_000;
+const TIMEOUT_NORMAL_MS = 30_000;
+
+async function comTimeout(url: string, ms: number): Promise<Response> {
+  const controle = new AbortController();
+  const timer = setTimeout(() => controle.abort(), ms);
+  try {
+    return await fetch(url, { signal: controle.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Plano guardado em disco, ou null na primeira execução. */
 export async function planoEmCache(db: SQLiteDatabase): Promise<Plano | null> {
@@ -90,23 +106,33 @@ async function guardar(db: SQLiteDatabase, plano: Plano): Promise<void> {
  * quem chama já tem o cache e não deve tratar isso como erro de tela.
  */
 export async function buscarPlano(db: SQLiteDatabase): Promise<Plano | null> {
-  const controlador = new AbortController();
-  const timer = setTimeout(() => controlador.abort(), TIMEOUT_MS);
   try {
-    const resposta = await fetch(`${API_BASE_URL}/v1/stats/plan`, {
-      signal: controlador.signal,
-    });
-    if (!resposta.ok) return null;
-    const plano = (await resposta.json()) as Plano;
-    // Resposta sem dias é resposta inútil; não vale sobrescrever o cache bom.
-    if (!plano?.dias?.length) return null;
-    await guardar(db, plano);
-    return plano;
+    const resposta = await comTimeout(`${API_BASE_URL}/v1/stats/plan`, TIMEOUT_NORMAL_MS);
+
+    // O container subindo responde 502/503/504 em meio segundo — não é
+    // "fora do ar", é "ainda acordando". Tratar só o timeout fazia a tela
+    // declarar falha antes de o servidor ter chance de responder, que é o
+    // mesmo erro que a tela de login já pagou uma vez.
+    if (resposta.status === 502 || resposta.status === 503 || resposta.status === 504) {
+      await comTimeout(`${API_BASE_URL}/health`, TIMEOUT_ACORDAR_MS).catch(() => null);
+      const segunda = await comTimeout(`${API_BASE_URL}/v1/stats/plan`, TIMEOUT_NORMAL_MS);
+      return await guardarSeValido(db, segunda);
+    }
+
+    return await guardarSeValido(db, resposta);
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+async function guardarSeValido(db: SQLiteDatabase, resposta: Response): Promise<Plano | null> {
+  if (!resposta.ok) return null;
+  const plano = (await resposta.json()) as Plano;
+  // Resposta sem dias é resposta inútil, e sobrescrever um cache bom com ela
+  // deixaria a tela pior do que estava.
+  if (!plano?.dias?.length) return null;
+  await guardar(db, plano);
+  return plano;
 }
 
 /**

@@ -60,7 +60,7 @@ function alternativas(e) {
     document.getElementById("conferencia").innerHTML = dados.conferencia
       .map((g) => `
         <div class="linha-conf">
-          <span class="conf-grupo">${esc(g.grupo)}</span>
+          <span class="conf-grupo">${esc(g.grupo_rotulo)}</span>
           <span class="conf-num">${esc(g.series_diretas)} + ${esc(g.series_indiretas)} =
             <b>${esc(g.series_efetivas)}</b></span>
           <span class="conf-alvo">alvo ${esc(g.alvo_min)}–${esc(g.alvo_max)}</span>

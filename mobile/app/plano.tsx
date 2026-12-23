@@ -13,9 +13,9 @@
  * abertos enterrariam o plano, que é o que a tela veio mostrar.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Rotulo, Vazio } from '../src/componentes/Base';
+import { Botao, Rotulo, Vazio } from '../src/componentes/Base';
 import { useBanco } from '../src/estado/sessao';
 import {
   buscarPlano,
@@ -74,21 +74,31 @@ export default function PlanoTela() {
   const [plano, setPlano] = useState<Plano | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [dia, setDia] = useState(() => diaSugerido());
+  const vivo = useRef(true);
 
   const carregar = useCallback(async () => {
+    setCarregando(true);
     // Disco primeiro: a tela precisa aparecer sem depender da rede.
     const cache = await planoEmCache(db);
-    if (cache) {
+    if (cache && vivo.current) {
       setPlano(cache);
       setCarregando(false);
     }
     const novo = await buscarPlano(db);
+    if (!vivo.current) return;
     if (novo) setPlano(novo);
     setCarregando(false);
   }, [db]);
 
   useEffect(() => {
+    vivo.current = true;
     void carregar();
+    // Acordar o Render pode levar ~90 s. Se a tela for fechada antes, o
+    // `setState` de uma tela desmontada vaza aviso e, pior, segura a
+    // referência da tela inteira.
+    return () => {
+      vivo.current = false;
+    };
   }, [carregar]);
 
   if (carregando && !plano) {
@@ -105,8 +115,17 @@ export default function PlanoTela() {
       <View style={e.tela}>
         <Vazio
           titulo="O plano ainda não foi baixado."
-          detalhe="Ele vem do servidor na primeira vez e depois fica guardado no aparelho. Conecte-se uma vez e ele passa a abrir offline."
+          detalhe="Ele vem do servidor na primeira vez e depois fica guardado no aparelho. O servidor hiberna quando fica parado e pode levar cerca de 1 minuto para acordar — se a primeira tentativa falhar, a segunda costuma funcionar."
         />
+        <View style={{ paddingHorizontal: espaco.lg }}>
+          <Botao
+            titulo="Tentar de novo"
+            variante="secundario"
+            carregando={carregando}
+            onPress={() => void carregar()}
+            dica="Busca o plano no servidor outra vez"
+          />
+        </View>
       </View>
     );
   }

@@ -96,6 +96,10 @@ class VolumeGrupoOut(BaseModel):
     """Volume semanal de um grupo muscular, direto e indireto separados."""
 
     grupo: str
+    # Rótulo acentuado para a tela. Campo separado porque `grupo` é a chave
+    # canônica sem acento e precisa continuar sendo — é por ela que a web e
+    # o app casam o grupo com o alvo.
+    grupo_rotulo: str
     series_diretas: float
     series_indiretas: float
     series_efetivas: float
