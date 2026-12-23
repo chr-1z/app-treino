@@ -90,7 +90,7 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
   catálogo de exercícios, progresso (peso corporal, recordes e evolução de
   15/30/60/90 dias), **plano do dia com substitutos** e sincronização. Tudo
   grava primeiro no SQLite + outbox; o plano fica em cache e abre offline
-- 255 testes na API (95% de cobertura) e 32 no mobile; `mypy`, `ruff` e
+- 266 testes na API (95% de cobertura) e 56 no mobile; `mypy`, `ruff` e
   `tsc --noEmit` limpos. O CI agora checa as duas superfícies
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
 - Produção no ar: https://app-treino-api-xtc3.onrender.com (Render, região
@@ -109,9 +109,13 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
    para a escolha se ancorar — mas não existe tabela de escolha nem botão
    que aplique. Foi decisão do dono: primeiro ver as opções, escolher
    depois. Para implementar, siga a skill `nova-tabela-sincronizavel`.
-5. **GIFs dos exercícios** não existem. O mecanismo está pronto dos dois
-   lados — `mobile/assets/exercises/` + o mapa em `src/dados/gifs.ts`, e
-   `api/app/static/gifs/` — e a ausência de GIF é tratada como estado normal.
+5. **Animações de execução: 18 padrões, desenhados por código.** Ficam em
+   `mobile/assets/exercises/` e `api/app/static/gifs/`, geradas por
+   `tools/animacoes/`. São ESQUEMA do padrão de movimento, não demonstração:
+   o botão de vídeo continua sendo o caminho para ver a execução. GIF de
+   demonstração da internet é material protegido e não entra. A chave é o
+   padrão (`agachamento`), não o exercício, e o nome do exercício casa com
+   ela por substring nos dois lados — ordem importa, teste trava.
 6. `RENDER_DEPLOY_HOOK` ainda precisa ser colado nos segredos do GitHub
    (é credencial; o passo de deploy avisa e passa sem ele).
 

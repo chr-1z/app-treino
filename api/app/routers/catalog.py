@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.domain.animacoes import padrao_do_nome
 from app.models import BodyWeight, Exercise, PersonalRecord, SetLog, UserAccount, WorkoutSession
 from app.security import get_current_user
 
@@ -87,7 +88,10 @@ def listar_exercicios(
             grupo_muscular=e.muscle_group,
             equipamento=e.equipment,
             instrucoes=e.instructions,
-            gif_asset=e.gif_asset,
+            # Sem escolha explícita, o padrão de movimento vem do nome:
+            # assim o catálogo que já existe ganha animação sem migração e
+            # sem edição exercício por exercício.
+            gif_asset=e.gif_asset or padrao_do_nome(e.name),
             video_url=e.video_url,
         )
         for e in db.scalars(consulta.order_by(Exercise.name)).all()

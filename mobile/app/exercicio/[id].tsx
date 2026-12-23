@@ -65,7 +65,7 @@ export default function DetalheExercicio() {
   const exercicio = consulta.dados?.exercicio ?? null;
   const series = consulta.dados?.series ?? [];
   const validas = seriesValidasParaRecorde(series);
-  const gif = exercicio ? gifDoExercicio(exercicio.gif_asset) : null;
+  const gif = exercicio ? gifDoExercicio(exercicio.gif_asset, exercicio.name) : null;
 
   const melhorCarga = validas.reduce((m, s) => Math.max(m, s.weight_kg), 0);
   const melhor1RM = validas.reduce((m, s) => Math.max(m, estimar1RM(s.weight_kg, s.reps)), 0);
