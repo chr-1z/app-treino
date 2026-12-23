@@ -142,11 +142,25 @@ async function puxarMudancas(
 
     const corpo = await resposta.json();
 
-    await db.withTransactionAsync(async () => {
+    // EXCLUSIVA, e isto não é detalhe: `withTransactionAsync` NÃO impede que
+    // outras consultas da mesma conexão entrem no meio da transação aberta —
+    // está dito na documentação do próprio expo-sqlite.
+    //
+    // O pull de um lote grande fica aberto por dezenas de segundos (cold
+    // start do Render mais a latência do Neon). Se o dono tocar "Registrar
+    // série" nesse intervalo, o INSERT dele cai DENTRO desta transação; e se
+    // qualquer `aplicarRegistro` falhar, o ROLLBACK leva junto a série e a
+    // entrada de outbox dela.
+    //
+    // Na tela isso aparece assim: a série surge na lista, porque o estado do
+    // React já foi atualizado, e SOME ao voltar para a tela. Sem erro, sem
+    // console. E a aba de sincronização nem acusa, porque a linha e a fila
+    // somem juntas e o contador de pendências nunca chegou a contá-la.
+    await db.withExclusiveTransactionAsync(async (txn) => {
       // A ordem importa: set_log referencia exercise e workout_session.
       for (const tabela of SYNCABLE_TABLES) {
         for (const registro of corpo.changes[tabela] ?? []) {
-          await aplicarRegistro(db, tabela, registro);
+          await aplicarRegistro(txn, tabela, registro);
           total += 1;
         }
       }

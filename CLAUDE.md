@@ -90,7 +90,7 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
   catálogo de exercícios, progresso (peso corporal, recordes e evolução de
   15/30/60/90 dias), **plano do dia com substitutos** e sincronização. Tudo
   grava primeiro no SQLite + outbox; o plano fica em cache e abre offline
-- 255 testes na API (95% de cobertura) e 32 no mobile; `mypy`, `ruff` e
+- 266 testes na API (95% de cobertura) e 56 no mobile; `mypy`, `ruff` e
   `tsc --noEmit` limpos. O CI agora checa as duas superfícies
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
 - Produção no ar: https://app-treino-api-xtc3.onrender.com (Render, região
@@ -109,9 +109,13 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
    para a escolha se ancorar — mas não existe tabela de escolha nem botão
    que aplique. Foi decisão do dono: primeiro ver as opções, escolher
    depois. Para implementar, siga a skill `nova-tabela-sincronizavel`.
-5. **GIFs dos exercícios** não existem. O mecanismo está pronto dos dois
-   lados — `mobile/assets/exercises/` + o mapa em `src/dados/gifs.ts`, e
-   `api/app/static/gifs/` — e a ausência de GIF é tratada como estado normal.
+5. **Animações de execução: 18 padrões, desenhados por código.** Ficam em
+   `mobile/assets/exercises/` e `api/app/static/gifs/`, geradas por
+   `tools/animacoes/`. São ESQUEMA do padrão de movimento, não demonstração:
+   o botão de vídeo continua sendo o caminho para ver a execução. GIF de
+   demonstração da internet é material protegido e não entra. A chave é o
+   padrão (`agachamento`), não o exercício, e o nome do exercício casa com
+   ela por substring nos dois lados — ordem importa, teste trava.
 6. `RENDER_DEPLOY_HOOK` ainda precisa ser colado nos segredos do GitHub
    (é credencial; o passo de deploy avisa e passa sem ele).
 
@@ -290,6 +294,45 @@ tela do plano nasceu com 8 s de limite, e o serviço leva ~1 min para
 acordar: ela declarava "conecte-se uma vez" para quem estava conectado. Use
 os mesmos 90 s/30 s da sincronização e trate 502/503/504 como "acordando",
 não como falha.
+
+**`withTransactionAsync` do expo-sqlite NÃO é exclusiva.** Está escrito na
+documentação do próprio pacote. Outras consultas da MESMA conexão entram no
+meio da transação aberta. O `pull` de um lote fica aberto por dezenas de
+segundos (cold start + Neon); se o dono registrar uma série nesse intervalo,
+o INSERT dela cai dentro da transação do `pull`, e um `aplicarRegistro` que
+falhe leva junto a série e a entrada de outbox. Na tela: a série aparece
+(o estado do React já mudou) e SOME ao voltar para a tela, sem erro e sem a
+fila acusar — linha e outbox somem juntos. Use
+`withExclusiveTransactionAsync(async (txn) => …)` e as consultas no `txn`.
+
+**`PRAGMA foreign_keys` é por CONEXÃO e não persiste no arquivo**, ao
+contrário de `journal_mode = WAL`. Estava dentro da migração 0, e
+`aplicarMigracoes` retorna cedo em toda abertura depois da primeira: as
+chaves estrangeiras valiam na primeiríssima execução do app e nunca mais.
+Vai em `abrirBanco`, a cada abertura. O efeito é invisível aqui e aparece no
+Postgres, que tem a restrição de verdade: a série vira entrada travada na
+fila. E instalação nova se comporta diferente de instalação antiga.
+
+**Todo caminho que DESLOGA precisa separar recusa de falha de rede.** O
+`renovarToken` tratava qualquer resposta não-ok como sessão expirada. A
+sincronização das 30 min vai com o access token de 15 min vencido, leva 401,
+pede renovação, o Render hibernado responde 502, e o app deslogava sozinho —
+o dono abria na tela de login sem ter feito nada. Só 401 e 403 são recusa;
+502/503/504 e timeout são "tente de novo". E todo `fetch` desse caminho
+precisa de `AbortController`: um pendurado deixava `sincronizando` preso em
+true e matava a sincronização até reiniciar o app.
+
+**Campo novo OBRIGATÓRIO no schema quebra o cliente da versão anterior.** O
+app na branch nova exigia `slug` e `alternativas`; a API em produção roda
+`main` e não os tem, então a guarda recusava a resposta inteira e a tela
+dizia "o plano não foi baixado" com tudo funcionando dos dois lados. Campo
+novo nasce com `default`, o cliente exige só o que impede a tela de quebrar,
+e a web cai para o valor antigo (`g.grupo_rotulo || g.grupo`).
+
+**Sugestão calculada e descartada grava dado errado.** `proximaSerieSugerida`
+devolvia peso e reps, e só o `set_number` era usado: o formulário reabria em
+20 kg × 8 depois de remontar a tela, com o botão dizendo "Registrar série 4".
+Entre séries ninguém lê o campo antes de tocar.
 
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.

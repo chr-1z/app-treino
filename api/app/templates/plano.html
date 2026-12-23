@@ -73,7 +73,7 @@ function alternativas(e) {
     document.getElementById("conferencia").innerHTML = dados.conferencia
       .map((g) => `
         <div class="linha-conf">
-          <span class="conf-grupo">${esc(g.grupo_rotulo)}</span>
+          <span class="conf-grupo">${esc(g.grupo_rotulo || g.grupo)}</span>
           <span class="conf-num">${esc(g.series_diretas)} + ${esc(g.series_indiretas)} =
             <b>${esc(g.series_efetivas)}</b></span>
           <span class="conf-alvo">alvo ${esc(g.alvo_min)}–${esc(g.alvo_max)}</span>
@@ -98,7 +98,7 @@ function alternativas(e) {
                 <td>${esc(e.exercicio)}
                   ${e.observacao ? `<div class="nota">${esc(e.observacao)}</div>` : ""}
                   ${alternativas(e)}</td>
-                <td data-rotulo="Grupo">${esc(e.grupo)}</td>
+                <td data-rotulo="Grupo">${esc(e.grupo_rotulo || e.grupo)}</td>
                 <td data-rotulo="Séries">${esc(e.series)}</td>
                 <td data-rotulo="Reps">${esc(e.rep_min)}–${esc(e.rep_max)}</td>
               </tr>`).join("")}

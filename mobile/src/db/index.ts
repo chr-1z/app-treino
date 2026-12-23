@@ -14,6 +14,19 @@ const NOME_BANCO = 'treino.db';
 
 export async function abrirBanco(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(NOME_BANCO);
+
+  // `foreign_keys` é pragma DE CONEXÃO: não persiste no arquivo, ao
+  // contrário de `journal_mode = WAL`. Ele estava só dentro da migração 0,
+  // e `aplicarMigracoes` retorna cedo em toda abertura depois da primeira —
+  // ou seja, as chaves estrangeiras valiam na primeiríssima execução do app
+  // e nunca mais.
+  //
+  // O efeito é invisível no aparelho e aparece do outro lado: um `set_log`
+  // órfão entra calado aqui, sobe para o Postgres, que TEM a restrição de
+  // verdade, e vira uma entrada travada na fila. Pior para diagnosticar
+  // porque instalação nova se comporta diferente de instalação antiga.
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+
   await aplicarMigracoes(db);
   return db;
 }

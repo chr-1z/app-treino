@@ -43,7 +43,19 @@ document.getElementById("form-login").addEventListener("submit", async (ev) => {
         password: document.getElementById("senha").value,
       }),
     });
-    if (!r.ok) throw new Error("E-mail ou senha incorretos.");
+    // 502/503/504 é o container SUBINDO, não senha errada. O Render Free
+    // hiberna e responde isso em meio segundo, e tratar tudo como credencial
+    // inválida faz a primeira tela do dia acusar o usuário de digitar errado
+    // quando ele digitou certo. A mesma armadilha já custou caro no app.
+    if ([502, 503, 504].includes(r.status)) {
+      throw new Error(
+        "O servidor está acordando — ele hiberna no plano gratuito. Tente de novo em um minuto."
+      );
+    }
+    if (r.status === 401 || r.status === 403) {
+      throw new Error("E-mail ou senha incorretos.");
+    }
+    if (!r.ok) throw new Error(`Não foi possível entrar agora (HTTP ${r.status}).`);
     const dados = await r.json();
     window.Treino.definirToken(dados.access_token);
     location.href = "/";

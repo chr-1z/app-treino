@@ -114,3 +114,40 @@ def test_pagina_mostra_resumo_e_esconde_o_selo_de_dentro_do_alvo(client: Any) ->
     html = client.get("/plano").text
     assert "resumo-conf" in html
     assert 'g.situacao === "dentro_do_alvo" ? ""' in html
+
+
+def test_grupo_vem_com_rotulo_acentuado_nas_tabelas_dos_dias(client: Any) -> None:
+    """Trava o rótulo onde ele FALTAVA, não onde já estava.
+
+    A conferência do volume já mostrava "Tríceps" e "Glúteo", mas as tabelas
+    dos sete dias, no mesmo scroll, mostravam "Triceps" e "Gluteo" — a chave
+    canônica sem acento vazando para a tela a centímetros da versão certa.
+    `nome_exibido` existia e tinha sido aplicado só na metade da página.
+    """
+    corpo = client.get("/v1/stats/plan").json()
+
+    rotulos = {e["grupo_rotulo"] for dia in corpo["dias"] for e in dia["exercicios"]}
+    assert "Tríceps" in rotulos
+    assert "Glúteo" in rotulos
+    assert "Antebraço" in rotulos
+    # A chave canônica continua existindo: é por ela que web e app casam o
+    # grupo com o alvo, e trocá-la quebraria a conferência.
+    chaves = {e["grupo"] for dia in corpo["dias"] for e in dia["exercicios"]}
+    assert "triceps" in chaves
+
+    # Todo grupo da conferência também tem rótulo próprio.
+    for grupo in corpo["conferencia"]:
+        assert grupo["grupo_rotulo"], grupo["grupo"]
+
+
+def test_pagina_cai_para_a_chave_se_a_api_nao_mandar_rotulo(client: Any) -> None:
+    """Guarda contra a repetição do incidente de hoje.
+
+    Campo novo obrigatório é o que quebrou a tela do plano no app: o cliente
+    novo falando com a API antiga. Na web, `grupo_rotulo` ausente viraria
+    string vazia e a conferência ficaria com dez linhas sem nome de músculo,
+    sem erro nenhum. A queda para `grupo` mantém o comportamento antigo.
+    """
+    html = client.get("/plano").text
+    assert "g.grupo_rotulo || g.grupo" in html
+    assert "e.grupo_rotulo || e.grupo" in html

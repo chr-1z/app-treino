@@ -85,7 +85,7 @@ export async function planoEmCache(db: SQLiteDatabase): Promise<Plano | null> {
   try {
     const guardado: unknown = JSON.parse(linha.value);
     // Cache gravado por uma versão anterior do app pode ter outra forma.
-    return planoUtilizavel(guardado) ? guardado : null;
+    return planoUtilizavel(guardado) ? normalizarPlano(guardado) : null;
   } catch {
     // Cache corrompido não pode derrubar a tela: vale o mesmo que não ter
     // cache nenhum.
@@ -128,31 +128,64 @@ export async function buscarPlano(db: SQLiteDatabase): Promise<Plano | null> {
 }
 
 /**
- * O JSON tem os campos que a tela usa?
+ * O JSON serve para a tela desenhar?
  *
- * `as Plano` é um CAST: não valida nada. Se a API renomear `alternativas`,
- * o `tsc` fica quieto, o `jest` fica quieto, e o app estoura no aparelho em
- * `exercicio.alternativas.length`. Se renomear `motivo`, nem estoura — o
- * motivo some das 101 alternativas em silêncio. Essa divergência entre
- * camadas, sem erro nenhum, é a armadilha nº 1 deste projeto, e o lado da
- * API já tem teste travando o contrato. Este é o par do lado do app.
+ * `as Plano` é um CAST: não valida nada. Campo renomeado na API não acusa no
+ * `tsc` nem no `jest` — estoura no aparelho ou some calado. Essa divergência
+ * entre camadas é a armadilha nº 1 deste projeto.
+ *
+ * MAS A GUARDA NÃO PODE SER RÍGIDA DEMAIS, e isto custou uma tela quebrada:
+ * o app e a API publicam separado. Uma versão do app que exige um campo novo
+ * recusa a API antiga por inteiro, e o usuário vê "o plano não foi baixado"
+ * com tudo funcionando dos dois lados. Foi exatamente o que aconteceu com
+ * `slug` e `alternativas`.
+ *
+ * A regra, então: exigir só o que a tela precisa para NÃO QUEBRAR, e
+ * preencher o resto com padrão em `normalizarPlano`. Campo que falta vira
+ * recurso ausente, não tela vazia.
  */
 export function planoUtilizavel(plano: unknown): plano is Plano {
   const p = plano as Plano | null;
   if (!p?.dias?.length) return false;
   const exercicio = p.dias[0]?.exercicios?.[0];
   if (!exercicio) return false;
-  if (typeof exercicio.slug !== 'string' || !exercicio.slug) return false;
-  if (typeof exercicio.exercicio !== 'string') return false;
-  if (!Array.isArray(exercicio.alternativas)) return false;
-  // `alternativas` pode ser legitimamente vazio num slot, então só o
-  // primeiro item encontrado em qualquer slot é verificável.
-  const alternativa = p.dias
-    .flatMap((d) => d.exercicios ?? [])
-    .flatMap((e) => e.alternativas ?? [])[0];
-  if (alternativa && typeof alternativa.nome !== 'string') return false;
-  if (alternativa && typeof alternativa.motivo !== 'string') return false;
+  if (typeof exercicio.exercicio !== 'string' || !exercicio.exercicio) return false;
+  if (typeof p.dias[0]?.numero !== 'number') return false;
   return true;
+}
+
+/**
+ * Preenche o que uma API mais antiga não manda.
+ *
+ * `slug` só existe a partir do PR #7 e é a chave do React na lista — sem ele
+ * a lista renderiza com `key={undefined}`. O substituto é derivado do dia, do
+ * grupo e da ordem, igual ao que o servidor faz.
+ */
+export function normalizarPlano(plano: Plano): Plano {
+  return {
+    ...plano,
+    dias: plano.dias.map((dia) => {
+      const vistos: Record<string, number> = {};
+      return {
+        ...dia,
+        exercicios: (dia.exercicios ?? []).map((exercicio) => {
+          const grupo = exercicio.grupo ?? 'grupo';
+          vistos[grupo] = (vistos[grupo] ?? 0) + 1;
+          return {
+            ...exercicio,
+            slug: exercicio.slug || `d${dia.numero}-${grupo}-${vistos[grupo]}`,
+            // Sem alternativas o bloco de substitutos simplesmente não
+            // aparece, e o resto da tela funciona igual.
+            alternativas: Array.isArray(exercicio.alternativas)
+              ? exercicio.alternativas.filter(
+                  (a) => a && typeof a.nome === 'string' && a.nome,
+                ).map((a) => ({ nome: a.nome, motivo: typeof a.motivo === 'string' ? a.motivo : '' }))
+              : [],
+          };
+        }),
+      };
+    }),
+  };
 }
 
 async function guardarSeValido(db: SQLiteDatabase, resposta: Response): Promise<Plano | null> {
@@ -161,8 +194,9 @@ async function guardarSeValido(db: SQLiteDatabase, resposta: Response): Promise<
   // Resposta que a tela não consegue usar não substitui um cache bom: ficar
   // com o plano de ontem é melhor que ficar com uma tela quebrada.
   if (!planoUtilizavel(plano)) return null;
-  await guardar(db, plano);
-  return plano;
+  const normalizado = normalizarPlano(plano);
+  await guardar(db, normalizado);
+  return normalizado;
 }
 
 /**

@@ -64,9 +64,9 @@
                 : `<span class="btn-video desativado" title="Disponível apenas com internet">Vídeo</span>`}
             <p>${esc(e.instrucoes)}</p>
             <div class="acoes">
-              <button class="btn-texto" data-editar="${e.id}">Editar</button>
-              <button class="btn-texto" data-arquivar="${e.id}">Arquivar</button>
-              <button class="btn-texto perigo" data-excluir="${e.id}">Excluir</button>
+              <button class="btn-texto" data-editar="${esc(e.id)}">Editar</button>
+              <button class="btn-texto" data-arquivar="${esc(e.id)}">Arquivar</button>
+              <button class="btn-texto perigo" data-excluir="${esc(e.id)}">Excluir</button>
             </div>
           </article>`).join("")
         : '<p class="vazio">Nenhum exercício cadastrado. Comece pelo formulário acima.</p>';

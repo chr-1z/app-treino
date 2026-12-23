@@ -24,6 +24,9 @@ import {
   estimar1RM,
   maiorCargaPorDia,
   seriesValidasParaRecorde,
+  sessoesDoExercicio,
+  ultimaCarga,
+  variacaoDeCarga,
   type SerieRegistrada,
 } from '../../src/dados/calculos';
 import { gifDoExercicio } from '../../src/dados/gifs';
@@ -62,10 +65,17 @@ export default function DetalheExercicio() {
   const exercicio = consulta.dados?.exercicio ?? null;
   const series = consulta.dados?.series ?? [];
   const validas = seriesValidasParaRecorde(series);
-  const gif = exercicio ? gifDoExercicio(exercicio.gif_asset) : null;
+  const gif = exercicio ? gifDoExercicio(exercicio.gif_asset, exercicio.name) : null;
 
   const melhorCarga = validas.reduce((m, s) => Math.max(m, s.weight_kg), 0);
   const melhor1RM = validas.reduce((m, s) => Math.max(m, estimar1RM(s.weight_kg, s.reps)), 0);
+
+  // "Com quanto eu estou agora" é outra pergunta que "qual foi meu recorde".
+  // Depois de uma semana ruim ou de uma deload as duas divergem, e é a
+  // atual que decide o que vai na barra hoje.
+  const sessoes = sessoesDoExercicio(series);
+  const atual = ultimaCarga(series);
+  const variacao = variacaoDeCarga(sessoes);
 
   if (!exercicio) {
     return (
@@ -129,10 +139,20 @@ export default function DetalheExercicio() {
 
       <Cartao style={{ marginTop: espaco.xl }}>
         <View style={{ flexDirection: 'row' }}>
-          <Metrica rotulo="Maior carga" valor={melhorCarga || '—'} unidade="kg" destaque />
+          <Metrica rotulo="Carga atual" valor={atual ? atual.cargaKg : '—'} unidade="kg" destaque />
+          <Metrica rotulo="Recorde" valor={melhorCarga || '—'} unidade="kg" />
           <Metrica rotulo="1RM estimado" valor={melhor1RM || '—'} unidade="kg" />
-          <Metrica rotulo="Séries (90d)" valor={validas.length} />
         </View>
+        {atual ? (
+          <Text style={[tipo.fraco, { marginTop: espaco.md }]}>
+            {atual.cargaKg} kg × {atual.reps} em {dataCurta(atual.dia)}
+            {variacao === null
+              ? ''
+              : ` · ${variacao >= 0 ? '+' : ''}${variacao.toFixed(1)}% em ${
+                  Math.min(4, sessoes.length - 1)
+                } sessões`}
+          </Text>
+        ) : null}
       </Cartao>
 
       <View style={e.secao}>
@@ -141,8 +161,48 @@ export default function DetalheExercicio() {
           <GraficoColunas pontos={maiorCargaPorDia(series)} />
         </View>
       </View>
+
+      <View style={e.secao}>
+        <Rotulo>Histórico</Rotulo>
+        {sessoes.length === 0 ? (
+          <Text style={[tipo.fraco, { marginTop: espaco.md }]}>
+            Nenhuma série registrada nos últimos 90 dias. O gráfico e os números acima
+            aparecem a partir do primeiro treino com este exercício.
+          </Text>
+        ) : (
+          <View style={{ marginTop: espaco.sm }}>
+            {sessoes.slice(0, 12).map((sessao) => (
+              <View key={sessao.dia} style={e.linhaSessao}>
+                <Text style={[tipo.corpo, { flex: 1 }]}>{dataCurta(sessao.dia)}</Text>
+                <Text style={e.sessaoCarga}>
+                  {sessao.cargaKg} kg × {sessao.reps}
+                </Text>
+                <Text style={e.sessaoSeries}>
+                  {sessao.series} {sessao.series === 1 ? 'série' : 'séries'}
+                </Text>
+              </View>
+            ))}
+            {sessoes.length > 12 ? (
+              <Text style={[tipo.fraco, { marginTop: espaco.md }]}>
+                Mostrando as 12 sessões mais recentes de {sessoes.length}.
+              </Text>
+            ) : null}
+          </View>
+        )}
+      </View>
     </ScrollView>
   );
+}
+
+/** "2026-12-10" vira "10 dez". O ano só aparece quando não é o corrente. */
+function dataCurta(dia: string): string {
+  const [ano, mes, diaDoMes] = dia.split('-').map(Number);
+  if (!ano || !mes || !diaDoMes) return dia;
+  // Meio-dia evita que o fuso jogue a data para o dia anterior.
+  const data = new Date(ano, mes - 1, diaDoMes, 12);
+  const base: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' };
+  if (ano !== new Date().getFullYear()) base.year = 'numeric';
+  return data.toLocaleDateString('pt-BR', base).replace('.', '');
 }
 
 const e = StyleSheet.create({
@@ -155,6 +215,20 @@ const e = StyleSheet.create({
     height: 220,
     borderRadius: raio.md,
     backgroundColor: cores.superficie,
+  },
+  linhaSessao: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    paddingVertical: espaco.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: cores.borda,
+  },
+  sessaoCarga: { ...tipo.corpo, fontVariant: ['tabular-nums'] },
+  sessaoSeries: {
+    ...tipo.fraco,
+    width: 72,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
   semGif: {
     marginTop: espaco.sm,

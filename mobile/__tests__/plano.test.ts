@@ -8,7 +8,7 @@
  * silêncio, que é o mesmo defeito disfarçado.
  */
 
-import { diaSugerido, planoUtilizavel } from '../src/dados/plano';
+import { diaSugerido, normalizarPlano, planoUtilizavel } from '../src/dados/plano';
 
 describe('diaSugerido', () => {
   // 2026-12-21 é uma segunda-feira. A âncora do ciclo é o dia da semana:
@@ -79,28 +79,19 @@ describe('planoUtilizavel', () => {
     expect(planoUtilizavel(plano())).toBe(true);
   });
 
-  it('recusa quando "alternativas" é renomeado na API', () => {
-    // O cenário exato da armadilha: sem esta guarda o app aceitaria o JSON
-    // e só estouraria no aparelho, em `alternativas.length`.
-    const quebrado = plano() as Record<string, any>;
-    const exercicio = quebrado.dias[0].exercicios[0];
-    exercicio.substitutos = exercicio.alternativas;
+  it('ACEITA a resposta de uma API mais antiga, sem slug nem alternativas', () => {
+    // Isto custou uma tela quebrada em uso real: o app na branch nova falava
+    // com a API em produção, que ainda não tinha os dois campos. A guarda
+    // recusava a resposta inteira e a tela dizia "o plano não foi baixado"
+    // com tudo funcionando dos dois lados.
+    //
+    // App e API publicam separado. Campo que falta tem que virar recurso
+    // ausente, nunca tela vazia.
+    const antiga = plano() as Record<string, any>;
+    const exercicio = antiga.dias[0].exercicios[0];
+    delete exercicio.slug;
     delete exercicio.alternativas;
-    expect(planoUtilizavel(quebrado)).toBe(false);
-  });
-
-  it('recusa quando "motivo" é renomeado, que não estoura e some calado', () => {
-    const quebrado = plano() as Record<string, any>;
-    const alternativa = quebrado.dias[0].exercicios[0].alternativas[0];
-    alternativa.razao = alternativa.motivo;
-    delete alternativa.motivo;
-    expect(planoUtilizavel(quebrado)).toBe(false);
-  });
-
-  it('recusa quando o slug some, que é a âncora da escolha futura', () => {
-    const quebrado = plano() as Record<string, any>;
-    delete quebrado.dias[0].exercicios[0].slug;
-    expect(planoUtilizavel(quebrado)).toBe(false);
+    expect(planoUtilizavel(antiga)).toBe(true);
   });
 
   it('recusa resposta vazia, nula ou sem exercícios', () => {
@@ -114,5 +105,68 @@ describe('planoUtilizavel', () => {
     const sem = plano() as Record<string, any>;
     sem.dias[0].exercicios[0].alternativas = [];
     expect(planoUtilizavel(sem)).toBe(true);
+  });
+});
+
+describe('normalizarPlano', () => {
+  const respostaAntiga = () => ({
+    dias: [
+      {
+        numero: 2,
+        nome: 'Lower A',
+        tipo: 'pesado',
+        total_series: 7,
+        exercicios: [
+          { grupo: 'quadriceps', exercicio: 'Hack squat', series: 4, rep_min: 5, rep_max: 8, observacao: '' },
+          { grupo: 'quadriceps', exercicio: 'Leg press', series: 3, rep_min: 10, rep_max: 14, observacao: '' },
+          { grupo: 'gluteo', exercicio: 'Hip thrust', series: 2, rep_min: 10, rep_max: 15, observacao: '' },
+        ],
+      },
+    ],
+    total_series: 9,
+    conferencia: [],
+  });
+
+  it('inventa um slug quando a API não manda, derivado como no servidor', () => {
+    // `slug` é a chave do React na lista. Sem ele a lista renderiza com
+    // `key={undefined}` e o React reaproveita linha errada ao reordenar.
+    const n = normalizarPlano(respostaAntiga() as any);
+    const slugs = n.dias[0]!.exercicios.map((e) => e.slug);
+    expect(slugs).toEqual(['d2-quadriceps-1', 'd2-quadriceps-2', 'd2-gluteo-1']);
+  });
+
+  it('nunca repete slug dentro de um dia', () => {
+    const n = normalizarPlano(respostaAntiga() as any);
+    const slugs = n.dias[0]!.exercicios.map((e) => e.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('preenche alternativas com lista vazia, para o bloco só não aparecer', () => {
+    const n = normalizarPlano(respostaAntiga() as any);
+    for (const e of n.dias[0]!.exercicios) {
+      expect(Array.isArray(e.alternativas)).toBe(true);
+      expect(e.alternativas).toHaveLength(0);
+    }
+  });
+
+  it('preserva o slug que a API mandou, em vez de sobrescrever', () => {
+    const nova = respostaAntiga() as any;
+    nova.dias[0].exercicios[0].slug = 'd2-quadriceps-1';
+    nova.dias[0].exercicios[0].alternativas = [{ nome: 'Agachamento livre', motivo: 'Melhor.' }];
+    const n = normalizarPlano(nova);
+    expect(n.dias[0]!.exercicios[0]!.slug).toBe('d2-quadriceps-1');
+    expect(n.dias[0]!.exercicios[0]!.alternativas[0]!.nome).toBe('Agachamento livre');
+  });
+
+  it('descarta alternativa sem nome e completa motivo ausente', () => {
+    const nova = respostaAntiga() as any;
+    nova.dias[0].exercicios[0].alternativas = [
+      { nome: 'Agachamento livre' },
+      { motivo: 'sem nome, inútil na tela' },
+    ];
+    const n = normalizarPlano(nova);
+    const alts = n.dias[0]!.exercicios[0]!.alternativas;
+    expect(alts).toHaveLength(1);
+    expect(alts[0]!.motivo).toBe('');
   });
 });
