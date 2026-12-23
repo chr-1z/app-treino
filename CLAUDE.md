@@ -82,12 +82,15 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
 - API completa: auth (3 perfis), sincronização, estatísticas, catálogo
 - Escrita pela web: `routers/escrita.py` — POST/PATCH/DELETE de exercício,
   treino, série e **peso corporal**, com PR recalculado a cada mudança
-- Painel web: 7 páginas, incluindo `/peso` (registro, gráfico com média móvel
+- Painel web: 9 páginas, incluindo `/plano` (divisão de referência com os
+  substitutos de cada slot), `/volume` (efetivo por grupo contra a faixa-alvo)
+  e `/peso` (registro, gráfico com média móvel
   e exclusão), estados vazios, foco visível e layout de celular
 - App mobile com **todas as telas**: login, lista e registro de treino,
   catálogo de exercícios, progresso (peso corporal, recordes e evolução de
-  15/30/60/90 dias) e sincronização. Tudo grava primeiro no SQLite + outbox
-- 172 testes na API (96% de cobertura) e 18 no mobile; `mypy`, `ruff` e
+  15/30/60/90 dias), **plano do dia com substitutos** e sincronização. Tudo
+  grava primeiro no SQLite + outbox; o plano fica em cache e abre offline
+- 252 testes na API (95% de cobertura) e 26 no mobile; `mypy`, `ruff` e
   `tsc --noEmit` limpos. O CI agora checa as duas superfícies
 - Conta demo semeada: 65 treinos, 616 séries, 64 PRs, 157 pesagens
 - Produção no ar: https://app-treino-api-xtc3.onrender.com (Render, região
@@ -101,10 +104,15 @@ Credenciais da demo: `demo@apptreino.dev` / `demo1234`.
 2. **Health Connect nunca rodou.** O módulo foi corrigido (ver armadilha
    abaixo), mas só um aparelho com Samsung Health confirma.
 3. **APK não gerado**: o EAS exige login interativo. Passos no README.
-4. **GIFs dos exercícios** não existem. O mecanismo está pronto dos dois
+4. **Substituição de exercício ainda não TROCA nada.** As 101 alternativas
+   dos 39 slots aparecem na web e no app, e cada `slug` de slot é estável
+   para a escolha se ancorar — mas não existe tabela de escolha nem botão
+   que aplique. Foi decisão do dono: primeiro ver as opções, escolher
+   depois. Para implementar, siga a skill `nova-tabela-sincronizavel`.
+5. **GIFs dos exercícios** não existem. O mecanismo está pronto dos dois
    lados — `mobile/assets/exercises/` + o mapa em `src/dados/gifs.ts`, e
    `api/app/static/gifs/` — e a ausência de GIF é tratada como estado normal.
-5. `RENDER_DEPLOY_HOOK` ainda precisa ser colado nos segredos do GitHub
+6. `RENDER_DEPLOY_HOOK` ainda precisa ser colado nos segredos do GitHub
    (é credencial; o passo de deploy avisa e passa sem ele).
 
 ## Armadilhas já descobertas
@@ -223,6 +231,46 @@ está hibernado, coisa que um serviço hibernado não pode fazer por si.
 Paulo. Ampliar para 24/7 gastaria 744 das 750 horas coletivas do Render e
 derrubaria a produção antes do fim do mês. `tests/unit/test_keep_alive.py`
 trava a janela.
+
+**`<circle>` sem `fill` é PRETO, não a cor do texto.** O SVG não herda
+`color` para preenchimento. Os pontos de pesagem crua — que existem para
+provar que a média móvel não escondeu dado — eram pretos sobre fundo quase
+preto e simplesmente não apareciam. Regra em `app.css`: `.grafico circle {
+fill: currentColor }`.
+
+**`viewBox` fixo escala o TEXTO junto com o desenho.** Com
+`viewBox="0 0 640 …"` e `width:100%`, o mesmo rótulo de eixo saía a 25px no
+desktop e a 11px no celular — maior que a métrica num caso, ilegível no
+outro. Os dois gráficos agora montam o `viewBox` na largura real medida do
+elemento, e o texto fica em 19px nas duas larguras.
+
+**Eixo por índice mente sobre o tempo.** A evolução espaçava os pontos pela
+posição no array: dois treinos com 2 dias de intervalo ficavam à mesma
+distância de dois com 15. Escale pela data. (A página de peso não sofre: a
+série vem dia a dia e completa, com as mesmas datas nos dois arrays.)
+
+**`overflow-x: auto` numa tabela esconde a coluna de AÇÃO.** No celular o
+link "abrir" começava depois da borda visível: existia só arrastando de
+lado, e ninguém descobre uma ação fora da tela. Abaixo de 640px a linha
+vira bloco em grade. Como o `thead` some junto, as células de dado levam
+`data-rotulo` — senão "11" e "4.307,5" ficam sem dizer o que são.
+
+**A chave canônica do grupo não serve de rótulo.** `normalizar()` tira
+acento de propósito, para "Bíceps", "biceps" e "BICEPS" caírem no mesmo
+balde. Essa chave vazava para a tela e o painel em português mostrava
+"Triceps", "Gluteo", "Antebraco". Rótulo é campo próprio (`grupo_rotulo`).
+
+**Casamento por substring no mapa de secundários exige ORDEM.** "Flexão de
+punho" casava com a chave `flexao`, que existe para flexão de BRAÇO, e um
+exercício de antebraço somava tríceps e ombro. O plano mostrava tríceps 17
+quando eram 14,5. Chave específica vem antes da genérica que a contém;
+`punho` é a primeira e devolve vazio.
+
+**Todo limite de rede do app tem que caber no cold start do Render.** A
+tela do plano nasceu com 8 s de limite, e o serviço leva ~1 min para
+acordar: ela declarava "conecte-se uma vez" para quem estava conectado. Use
+os mesmos 90 s/30 s da sincronização e trate 502/503/504 como "acordando",
+não como falha.
 
 **Aquecimento não conta para PR**, mas conta para o volume do treino. São
 perguntas diferentes.
